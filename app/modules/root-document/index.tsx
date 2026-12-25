@@ -30,7 +30,7 @@ export const RootDocument = ({ children }: { children: React.ReactNode }) => (
         </RequireAuth>
       </AuthProvider>
       <TanStackDevtools
-        config={{ position: "bottom-right" }}
+        config={{ position: "bottom-right", hideUntilHover: true }}
         plugins={[
           { name: "Tanstack Router", render: <TanStackRouterDevtoolsPanel /> },
           TanStackQueryDevtools,

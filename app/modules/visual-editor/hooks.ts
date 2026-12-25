@@ -1,4 +1,4 @@
-import { toast } from "@operonstudio/ui";
+import { errorText, toast } from "@operonstudio/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -215,7 +215,7 @@ export function useVisualEditor() {
       {
         onSuccess: () => toast.success(`${binding.eventName} is being counted`),
         onError: (error: Error) =>
-          toast.error(error.message || "The event was not saved. Try again."),
+          toast.error(errorText(error, "The event was not saved. Try again.")),
       },
     );
   };

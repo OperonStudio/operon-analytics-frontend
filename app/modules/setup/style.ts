@@ -4,7 +4,6 @@ export const stepsStyle = css({
   display: "flex",
   flexDirection: "column",
   gap: "32px",
-  maxWidth: "720px",
   margin: 0,
   padding: 0,
   listStyle: "none",
@@ -45,6 +44,7 @@ export const titleStyle = css({
 export const textStyle = css({
   margin: 0,
   color: "var(--operon-color-text-muted)",
+  maxWidth: "80ch",
   lineHeight: 1.5,
   overflowWrap: "anywhere",
 });

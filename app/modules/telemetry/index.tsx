@@ -42,12 +42,12 @@ export const TelemetryLogsView = () => {
   return (
     <Page title="Event log">
       <PageBody
-        intro="The latest 100 events, newest first. This page keeps itself up to date."
+        intro="The latest 100 events, newest first, updated as they arrive."
         tools={
           <Input
             type="search"
             aria-label="Filter events"
-            placeholder="Filter by event, element or page"
+            placeholder="Filter events"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />

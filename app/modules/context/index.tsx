@@ -79,9 +79,8 @@ export const ContextModule = () => {
       <PageBody
         intro={
           <>
-            Your developer registers a value once with{" "}
-            <code>operon.setContext</code>. After that you can send it with any
-            event by writing its name in double braces.
+            Values your developer registers with <code>operon.setContext</code>,
+            which any event can carry when you write the name in double braces.
           </>
         }
       >

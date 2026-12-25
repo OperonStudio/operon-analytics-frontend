@@ -1,5 +1,6 @@
 import { useAuth } from "@operonstudio/auth";
 import {
+  errorText,
   readScope,
   type ScopeLevel,
   subscribeToScope,
@@ -138,7 +139,8 @@ export function useScopeCreators() {
       writeScope(key, record.id);
       toast.success(`"${record.name}" created`);
     };
-  const onError = () => toast.error("That was not created. Try again.");
+  const onError = (err: Error) =>
+    toast.error(errorText(err, "That was not created. Try again."));
 
   const workspace = useMutation({
     ...createWorkspaceMutation,

@@ -104,7 +104,7 @@ export const SetupModule = () => {
 
   return (
     <Page title="Install">
-      <PageBody intro="Add the SDK once. After that, what gets counted is decided here, with no release.">
+      <PageBody intro="Add the SDK to your site once, then choose what to count from here without a new release.">
         <ol {...classes.stepsStyle}>
           <Step
             title={`Install the SDK in ${project?.name ?? "your app"}`}
