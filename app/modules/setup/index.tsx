@@ -4,6 +4,7 @@ import {
   ConfirmModal,
   CopyValue,
   ErrorState,
+  formatDateTime,
   LoadingRows,
   PageBody,
   Panel,
@@ -141,7 +142,7 @@ export const SetupModule = () => {
                 </Badge>
                 <span {...classes.textStyle}>
                   Last one: <code>{lastEvent.eventName}</code>,{" "}
-                  {new Date(lastEvent.receivedAt).toLocaleString("en-GB")}
+                  {formatDateTime(lastEvent.receivedAt)}
                 </span>
               </div>
             ) : (
