@@ -1,17 +1,10 @@
-import { AlertTriangle, Globe } from "@operonstudio/icons";
-import { Box } from "@operonstudio/ui";
+import { EmptyState } from "@operonstudio/ui";
 import type { VisualEditor } from "../hooks";
 import * as classes from "../style";
 
-/**
- * The customer's page, framed.
- *
- * The overlay states matter more than they look: a blank frame is the single
- * most confusing thing this screen can show, and there are three quite
- * different reasons for it.
- */
+/** The customer's page, framed, and why it is blank when it is. */
 export const EditorCanvas = ({ editor }: { editor: VisualEditor }) => (
-  <Box {...classes.canvasStyle}>
+  <div {...classes.canvasStyle}>
     {editor.url ? (
       <>
         <iframe
@@ -25,40 +18,30 @@ export const EditorCanvas = ({ editor }: { editor: VisualEditor }) => (
             )
           }
         />
-
         {editor.connection === "no-sdk" && (
-          <Box {...classes.overlayStyle}>
-            <Box {...classes.overlayCardStyle}>
-              <Box {...classes.overlayIconStyle}>
-                <AlertTriangle size={20} />
-              </Box>
-              <Box {...classes.overlayTitleStyle}>
-                The page loaded, but the SDK did not answer
-              </Box>
-              <Box {...classes.overlayBodyStyle}>
-                Either the Operon SDK is not installed on this page, or the site
-                refuses to be framed. Check that <code>operon.init()</code> runs
-                here, and that the response has no <code>X-Frame-Options</code>{" "}
-                or restrictive <code>frame-ancestors</code>.
-              </Box>
-            </Box>
-          </Box>
+          <div {...classes.overlayStyle}>
+            <EmptyState
+              title="The page loaded, but the SDK did not answer"
+              description={
+                <>
+                  Either the SDK is not installed on this page, or the site
+                  refuses to be shown inside another one. Check that{" "}
+                  <code>init()</code> runs here, and that the response has no{" "}
+                  <code>X-Frame-Options</code> or strict{" "}
+                  <code>frame-ancestors</code>.
+                </>
+              }
+            />
+          </div>
         )}
       </>
     ) : (
-      <Box {...classes.overlayStyle}>
-        <Box {...classes.overlayCardStyle}>
-          <Box {...classes.overlayIconStyle}>
-            <Globe size={20} />
-          </Box>
-          <Box {...classes.overlayTitleStyle}>Load a page to start</Box>
-          <Box {...classes.overlayBodyStyle}>
-            Enter the URL of a site running the Operon SDK. Every element
-            carrying your tracking attribute shows up on the left, ready to bind
-            an event to.
-          </Box>
-        </Box>
-      </Box>
+      <div {...classes.overlayStyle}>
+        <EmptyState
+          title="Open a page to start"
+          description="Enter the address of a site that runs the Operon SDK. Everything on it that can be counted is listed beside it."
+        />
+      </div>
     )}
-  </Box>
+  </div>
 );

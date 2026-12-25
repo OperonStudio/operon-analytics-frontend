@@ -1,8 +1,7 @@
+import { ErrorBoundary, NotFoundPage } from "@operonstudio/ui";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
-import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
-import { ErrorBoundary } from "#/components/error-boundary";
-import { NotFoundPage } from "#/components/not-found";
+import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { getContext } from "./integrations/tanstack-query/root-provider";
 import { routeTree } from "./routeTree.gen";
 

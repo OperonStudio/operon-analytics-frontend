@@ -79,12 +79,12 @@ export const eventsQuery = (scope: Scope) =>
 
 // ── Overview ────────────────────────────────────────────────────────────────
 
-export const overviewQuery = (scope: Scope, days = 7) =>
+export const overviewQuery = (scope: Scope, trackerId?: string) =>
   queryOptions({
-    queryKey: queryKeys.overview(scope, days),
+    queryKey: queryKeys.overview(scope, trackerId),
     queryFn: async () =>
       await operonApiClient.get<Overview>(
-        AnalyticsEndpoints.OVERVIEW(scope, days),
+        AnalyticsEndpoints.OVERVIEW(scope, trackerId),
       ),
     enabled: isReady(scope),
   });

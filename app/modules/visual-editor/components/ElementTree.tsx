@@ -1,38 +1,27 @@
-import { Search } from "@operonstudio/icons";
-import { Box, Button, Input } from "@operonstudio/ui";
+import { cx } from "@morph-css/kit";
+import { Button, Input } from "@operonstudio/ui";
 import type { VisualEditor } from "../hooks";
 import * as classes from "../style";
 
-/**
- * Everything the SDK found on the page, and whether it is bound yet.
- *
- * The list is the editor's index: it answers "what can I track here" without
- * hunting around the preview, which is the question someone opens this screen
- * with.
- */
+/** Everything the SDK found on the page, and whether it is counted yet. */
 export const ElementTree = ({ editor }: { editor: VisualEditor }) => (
-  <Box {...classes.panelStyle}>
-    <Box {...classes.panelHeaderStyle}>
-      <span>Elements</span>
-      <span {...classes.panelCountStyle}>{editor.elements.length}</span>
-    </Box>
-
-    <Box {...classes.searchStyle}>
-      <Input
-        value={editor.search}
-        onChange={(e) => editor.setSearch(e.target.value)}
-        placeholder="Filter"
-        fullWidth
-        variant="filled"
-        startIcon={<Search size={14} />}
-      />
-    </Box>
-
-    <Box {...classes.treeStyle}>
+  <section {...classes.panelStyle} aria-label="Elements on the page">
+    <div {...classes.panelHeaderStyle}>
+      <h2 {...classes.panelTitleStyle}>On this page</h2>
+      <span>{editor.boundCount} counted</span>
+    </div>
+    <Input
+      type="search"
+      aria-label="Filter elements"
+      placeholder="Filter"
+      value={editor.search}
+      onChange={(event) => editor.setSearch(event.target.value)}
+      fullWidth
+    />
+    <div {...classes.treeStyle}>
       {editor.visibleElements.map((element) => {
         const isSelected = element.operonId === editor.selectedId;
         const binding = editor.bindings[element.operonId];
-
         return (
           <Button
             key={element.operonId}
@@ -41,51 +30,38 @@ export const ElementTree = ({ editor }: { editor: VisualEditor }) => (
             fullWidth
             onClick={() => editor.select(element.operonId)}
             aria-pressed={isSelected}
-            className={classes.treeItemStyle.className}
-            style={{
-              backgroundColor: isSelected
-                ? "var(--operon-color-surface-sunken)"
-                : undefined,
-              color: isSelected
-                ? "var(--operon-color-text-strong)"
-                : undefined,
-            }}
+            className={cx(
+              classes.treeItemStyle.className,
+              isSelected && classes.treeSelectedStyle.className,
+            )}
           >
-            <Box
-              {...classes.treeDotStyle}
-              style={{
-                backgroundColor: binding
-                  ? "var(--operon-color-success)"
-                  : "var(--operon-color-border-strong)",
-              }}
+            <span
+              className={cx(
+                classes.treeDotStyle.className,
+                binding && classes.treeCountedStyle.className,
+              )}
+              title={binding ? `Counted as ${binding.eventName}` : undefined}
             />
-            <Box {...classes.treeIdStyle}>{element.operonId}</Box>
-            {/* One row per id, so say when several nodes share it. Binding it
-                once covers every one of them. */}
+            <span {...classes.treeIdStyle}>{element.operonId}</span>
+            {/* One id can sit on several nodes. Counting it covers them all. */}
             {(element.count ?? 1) > 1 && (
-              <Box
+              <span
                 {...classes.treeCountStyle}
                 title={`${element.count} elements on this page share this id`}
               >
                 ×{element.count}
-              </Box>
-            )}
-            {binding && (
-              <Box {...classes.treeEventStyle}>{binding.eventName}</Box>
+              </span>
             )}
           </Button>
         );
       })}
-
-      {editor.elements.length > 0 && editor.visibleElements.length === 0 && (
-        <Box {...classes.treeEmptyStyle}>Nothing matches that filter.</Box>
+      {editor.visibleElements.length === 0 && (
+        <p {...classes.quietStyle}>
+          {editor.elements.length > 0
+            ? "Nothing matches that filter."
+            : "Elements with a data-operon-id show up here once the page is open."}
+        </p>
       )}
-
-      {editor.elements.length === 0 && (
-        <Box {...classes.treeEmptyStyle}>
-          Elements appear here once the page loads and the SDK reports them.
-        </Box>
-      )}
-    </Box>
-  </Box>
+    </div>
+  </section>
 );

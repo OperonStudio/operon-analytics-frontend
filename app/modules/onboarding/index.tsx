@@ -1,195 +1,144 @@
-import { Box, Button, Chip, Input } from "@operonstudio/ui";
-import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
-import { useOnboarding } from "./hooks";
+import {
+  Button,
+  Chip,
+  ErrorState,
+  Field,
+  Input,
+  LoadingScreen,
+  OperonLockup,
+} from "@operonstudio/ui";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { useScope, useScopeCreators } from "#/common/scope";
 import * as classes from "./style";
 
-const WORKSPACE_SUGGESTIONS = ["Personal", "My Team", "Playground"];
-const ENVIRONMENT_SUGGESTIONS = ["development", "staging", "production"];
-const PROJECT_SUGGESTIONS = ["Web app", "Marketing site", "Docs"];
-
-interface OnboardingGateProps {
-  children: ReactNode;
-}
+const STEPS = {
+  workspace: {
+    title: "Name your workspace",
+    body: "Everything in Operon lives in a workspace: projects, content, events and the people who can see them.",
+    label: "Workspace name",
+    initial: "Personal",
+    suggestions: ["Personal", "My team", "Playground"],
+    submit: "Create workspace",
+  },
+  environment: {
+    title: "Add an environment",
+    body: "Each place your app runs keeps its own events and its own API key. Development is a good first one.",
+    label: "Environment name",
+    initial: "Development",
+    suggestions: ["Development", "Staging", "Production"],
+    submit: "Create environment",
+  },
+  project: {
+    title: "Name your project",
+    body: "The site or app you are measuring. It spans every environment.",
+    label: "Project name",
+    initial: "",
+    suggestions: ["Web app", "Marketing site", "Docs"],
+    submit: "Create project",
+  },
+} as const;
 
 /**
- * Blocks the console until the signed-in user has a workspace, an environment
- * and a project.
- *
- * All three are needed before anything here has a URL to call: a tracker
- * belongs to a project in one environment, and an event is filed against the
- * same pair. Letting someone past this point with any of them missing produced
- * a console of empty panels and 400s with nothing explaining what to do.
- *
- * Analytics stands on its own from here. None of these steps sends anyone to
- * another product to finish setting up the one they are in.
+ * Holds the console back until there is a workspace with an environment and a
+ * project in it, because a tracker needs all three to have somewhere to go.
  */
-export const OnboardingGate = ({ children }: OnboardingGateProps) => {
-  const {
-    step,
-    isLoading,
-    isErrored,
-    createWorkspace,
-    isCreatingWorkspace,
-    createEnvironment,
-    isCreatingEnvironment,
-    createProject,
-    isCreatingProject,
-  } = useOnboarding();
+export const OnboardingGate = ({ children }: { children: ReactNode }) => {
+  const { scope, workspaces, projects, environments } = useScope();
+  const create = useScopeCreators();
+  const lists = [workspaces, projects, environments];
 
-  if (isLoading) {
-    return <Box {...classes.centeredLoaderStyle}>Loading your workspace…</Box>;
-  }
-
-  if (isErrored) {
+  if (lists.some((list) => list.isError)) {
     return (
-      <Box {...classes.backdropStyle}>
-        <Box {...classes.errorPanelStyle}>
-          <Box {...classes.titleStyle}>Something went wrong</Box>
-          <Box {...classes.bodyStyle}>
-            We couldn&apos;t reach the Operon platform API. Check that
-            operon-homepage-backend is running on port 8081, then reload.
-          </Box>
-          <Box {...classes.actionsStyle}>
-            <Button size="sm" onClick={() => window.location.reload()}>
-              Reload
-            </Button>
-          </Box>
-        </Box>
-      </Box>
-    );
-  }
-
-  if (step === "workspace") {
-    return (
-      <Step
-        eyebrow="Step 1 of 3"
-        title="Create your workspace"
-        body="Holds your projects, environments and team."
-        label="Workspace name"
-        initial="Personal"
-        placeholder="Personal"
-        suggestions={WORKSPACE_SUGGESTIONS}
-        submitLabel="Create workspace"
-        onSubmit={createWorkspace}
-        isSubmitting={isCreatingWorkspace}
+      <ErrorState
+        onRetry={() => {
+          for (const list of lists) if (list.isError) list.refetch();
+        }}
       />
     );
   }
-
-  if (step === "environment") {
+  if (workspaces.data?.length === 0) {
     return (
-      <Step
-        eyebrow="Step 2 of 3"
-        title="Add your first environment"
-        body="One place your app runs. Each gets its own API key, so the same build points at whichever you give it."
-        label="Environment name"
-        initial="development"
-        placeholder="development"
-        suggestions={ENVIRONMENT_SUGGESTIONS}
-        submitLabel="Create environment"
-        onSubmit={createEnvironment}
-        isSubmitting={isCreatingEnvironment}
+      <NameStep
+        key="workspace"
+        step="workspace"
+        isSubmitting={create.workspace.isPending}
+        onSubmit={(name) => create.workspace.mutate(name)}
       />
     );
   }
-
-  if (step === "project") {
+  if (lists.some((list) => list.isPending)) {
+    return <LoadingScreen label="Opening Analytics" />;
+  }
+  if (!scope.environmentId) {
     return (
-      <Step
-        eyebrow="Step 3 of 3"
-        title="Name your project"
-        body="The app you are measuring. It spans every environment."
-        label="Project name"
-        initial=""
-        placeholder="Web app"
-        suggestions={PROJECT_SUGGESTIONS}
-        submitLabel="Create project"
-        onSubmit={createProject}
-        isSubmitting={isCreatingProject}
+      <NameStep
+        key="environment"
+        step="environment"
+        isSubmitting={create.environment.isPending}
+        onSubmit={(name) => create.environment.mutate(name)}
       />
     );
   }
-
+  if (!scope.projectId) {
+    return (
+      <NameStep
+        key="project"
+        step="project"
+        isSubmitting={create.project.isPending}
+        onSubmit={(name) => create.project.mutate({ name })}
+      />
+    );
+  }
   return <>{children}</>;
 };
 
-function Step({
-  eyebrow,
-  title,
-  body,
-  label,
-  initial,
-  placeholder,
-  suggestions,
-  submitLabel,
-  onSubmit,
+function NameStep({
+  step,
   isSubmitting,
+  onSubmit,
 }: {
-  eyebrow: string;
-  title: string;
-  body: string;
-  label: string;
-  initial: string;
-  placeholder: string;
-  suggestions: string[];
-  submitLabel: string;
-  onSubmit: (name: string) => void;
+  step: keyof typeof STEPS;
   isSubmitting: boolean;
+  onSubmit: (name: string) => void;
 }) {
-  const [name, setName] = useState(initial);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const trimmed = name.trim();
+  const copy = STEPS[step];
+  const [name, setName] = useState<string>(copy.initial);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, []);
-
-  const handleSubmit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!trimmed || isSubmitting) return;
-    onSubmit(trimmed);
+    if (name.trim()) onSubmit(name.trim());
   };
 
   return (
-    <Box {...classes.backdropStyle}>
-      <form onSubmit={handleSubmit} {...classes.cardStyle}>
-        <Box {...classes.eyebrowStyle}>{eyebrow}</Box>
-        <Box {...classes.titleStyle}>{title}</Box>
-        <Box {...classes.bodyStyle}>{body}</Box>
-        <Box {...classes.fieldGroupStyle}>
-          <label {...classes.labelStyle} htmlFor="ob-name">
-            {label}
-          </label>
+    <main {...classes.screenStyle}>
+      <form onSubmit={submit} {...classes.formStyle}>
+        <OperonLockup height={22} />
+        <h1 {...classes.titleStyle}>{copy.title}</h1>
+        <p {...classes.bodyStyle}>{copy.body}</p>
+        <Field label={copy.label} htmlFor="onboarding-name" required>
           <Input
-            id="ob-name"
-            ref={inputRef}
+            id="onboarding-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder={placeholder}
-            required
             autoComplete="off"
+            autoFocus
           />
-          <Box {...classes.suggestionsRowStyle}>
-            {suggestions.map((suggestion) => (
-              <Chip
-                key={suggestion}
-                size="sm"
-                variant="outline"
-                color="secondary"
-                label={suggestion}
-                onClick={() => setName(suggestion)}
-              />
-            ))}
-          </Box>
-        </Box>
-        <Box {...classes.actionsStyle}>
-          <Button type="submit" size="sm" disabled={!trimmed || isSubmitting}>
-            {isSubmitting ? "Creating…" : submitLabel}
-          </Button>
-        </Box>
+        </Field>
+        <div {...classes.suggestionsStyle}>
+          {copy.suggestions.map((suggestion) => (
+            <Chip
+              key={suggestion}
+              size="sm"
+              variant="outline"
+              label={suggestion}
+              onClick={() => setName(suggestion)}
+            />
+          ))}
+        </div>
+        <Button type="submit" disabled={!name.trim()} loading={isSubmitting}>
+          {copy.submit}
+        </Button>
       </form>
-    </Box>
+    </main>
   );
 }

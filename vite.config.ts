@@ -1,14 +1,13 @@
-import { devtools } from "@tanstack/devtools-vite";
 import path from "node:path";
-import { defineConfig, loadEnv } from "vite";
-import viteCompression from "vite-plugin-compression";
-
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import { nitro } from "nitro/vite";
-
 import { morphcss } from "@morph-css/kit/vite";
 import babel from "@rolldown/plugin-babel";
+import { devtools } from "@tanstack/devtools-vite";
+
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { nitro } from "nitro/vite";
+import { defineConfig, loadEnv } from "vite";
+import viteCompression from "vite-plugin-compression";
 
 const repoRoot = path.resolve("..");
 
@@ -44,15 +43,24 @@ const PRODUCTION_ORIGINS = {
   platform: "https://operon-homepage-backend.onrender.com",
   compose: "https://operon-compose-backend.onrender.com",
   analytics: "https://operon-analytics-backend.onrender.com",
-  codeblocks: "https://operon-codeblocks-backend.onrender.com",
 };
 
 const LOCAL_ORIGINS = {
   platform: "http://localhost:8081",
   compose: "http://localhost:8080",
   analytics: "http://localhost:8083",
-  codeblocks: "http://localhost:8084",
 };
+
+/**
+ * The delivery key for this console's project.
+ *
+ * Vercel holds one key per console in a shared group, so this one is named
+ * ANALYTICS_VITE_OPERON_KEY there. Vite exposes only names that begin with
+ * `VITE_`, so it is resolved here and defined under the name the app reads.
+ */
+function deliveryKey(env: Record<string, string>): string {
+  return (env.ANALYTICS_VITE_OPERON_KEY ?? env.VITE_OPERON_KEY ?? "").trim();
+}
 
 const config = defineConfig(({ mode }) => {
   // loadEnv, not process.env: Vite does not put .env files on process.env, so
@@ -81,6 +89,10 @@ const config = defineConfig(({ mode }) => {
   );
 
   return {
+    define: {
+      // A build-time constant, so a change needs a redeploy, not a restart.
+      "import.meta.env.VITE_OPERON_KEY": JSON.stringify(deliveryKey(env)),
+    },
     resolve: { tsconfigPaths: true },
     server: {
       fs: {

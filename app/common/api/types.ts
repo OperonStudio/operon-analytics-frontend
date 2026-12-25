@@ -216,6 +216,8 @@ export interface Overview {
   uniqueVisitors: number;
   daily: OverviewPoint[];
   topEvents: { eventName: string; count: number }[];
+  /** When anything last arrived, however long ago. Absent when nothing has. */
+  lastEventAt?: string;
 }
 
 // ── Scope ───────────────────────────────────────────────────────────────────
@@ -249,3 +251,14 @@ export interface Environment {
   id: string;
   name: string;
 }
+
+export interface Member {
+  userId: string;
+  name: string;
+  email: string;
+  role: "owner" | "editor" | "viewer";
+}
+
+/** Events in the overview's window, which is the last seven days. */
+export const weekTotal = (overview: Overview) =>
+  overview.daily.reduce((sum, day) => sum + day.count, 0);

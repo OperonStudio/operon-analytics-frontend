@@ -46,32 +46,21 @@ function distinct(reported: DiscoveredElement[]): DiscoveredElement[] {
   return [...byId.values()];
 }
 
-/**
- * Owns the conversation with the page being edited.
- *
- * All of this used to live inside one component in the design system, which
- * meant the editor could not be worked on without publishing a package, and the
- * protocol handling sat next to the markup.
- */
-export function useVisualEditor(initialUrl: string) {
+/** Owns the conversation with the page being edited. */
+export function useVisualEditor() {
   const frameRef = useRef<HTMLIFrameElement>(null);
 
-  const [url, setUrl] = useState(initialUrl);
-  const [draftUrl, setDraftUrl] = useState(initialUrl);
-  const [connection, setConnection] = useState<ConnectionState>(
-    initialUrl ? "loading" : "idle",
-  );
+  const [url, setUrl] = useState("");
+  const [draftUrl, setDraftUrl] = useState("");
+  const [connection, setConnection] = useState<ConnectionState>("idle");
   const [isInspecting, setIsInspecting] = useState(false);
   const [elements, setElements] = useState<DiscoveredElement[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<Visibility | null>(null);
   const [search, setSearch] = useState("");
 
-  // Bindings are trackers. They used to be component state that vanished on
-  // reload and had nothing to do with the trackers page, which listed its own
-  // unrelated fixtures.
   const queryClient = useQueryClient();
-  const { scope, isReady: isScopeReady } = useScope();
+  const { scope } = useScope();
   const { data: trackers = [] } = useQuery(trackersQuery(scope));
 
   const invalidateTrackers = () =>
@@ -194,11 +183,8 @@ export function useVisualEditor(initialUrl: string) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggleInspecting, stopInspecting]);
 
-  /**
-   * The SDK announces itself by reporting elements. If nothing arrives, the
-   * page either has no SDK or refused to frame at all, and saying which is the
-   * difference between a five-minute fix and an afternoon.
-   */
+  // The SDK announces itself. When nothing arrives in time, the page has no SDK
+  // or refused to be framed, and the canvas says so.
   useEffect(() => {
     if (connection !== "loading") return;
     const timer = setTimeout(() => {
@@ -227,10 +213,9 @@ export function useVisualEditor(initialUrl: string) {
     saveTracker.mutate(
       { operonId, ...binding, enabled: true, sourceUrl: url },
       {
-        onSuccess: () =>
-          toast.success(`${binding.eventName} bound to ${operonId}`),
+        onSuccess: () => toast.success(`${binding.eventName} is being counted`),
         onError: (error: Error) =>
-          toast.error(error.message || "Could not save the binding"),
+          toast.error(error.message || "The event was not saved. Try again."),
       },
     );
   };
@@ -238,8 +223,13 @@ export function useVisualEditor(initialUrl: string) {
   const unbind = (operonId: string) => {
     const tracker = trackers.find((t) => t.operonId === operonId);
     if (!tracker) return;
-    removeTracker.mutate(tracker.id);
-    send(TO_PAGE.reset, { operonId });
+    removeTracker.mutate(tracker.id, {
+      onSuccess: () => {
+        send(TO_PAGE.reset, { operonId });
+        toast.success(`${tracker.eventName} is no longer counted`);
+      },
+      onError: () => toast.error("The event was not deleted. Try again."),
+    });
   };
 
   const visibleElements = useMemo(() => {
@@ -275,7 +265,6 @@ export function useVisualEditor(initialUrl: string) {
     unbind,
     isSaving: saveTracker.isPending,
     boundCount: trackers.length,
-    isScopeReady,
   };
 }
 

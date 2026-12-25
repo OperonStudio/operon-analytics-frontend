@@ -1,4 +1,5 @@
-import { Box, Button, Textarea } from "@operonstudio/ui";
+import { cx } from "@morph-css/kit";
+import { Button, Textarea } from "@operonstudio/ui";
 import { useRef, useState } from "react";
 import type { ContextVariable } from "#/common/api/types";
 import * as classes from "../style";
@@ -7,6 +8,7 @@ interface PropertiesEditorProps {
   value: string;
   onChange: (next: string) => void;
   variables: ContextVariable[];
+  isReadOnly: boolean;
 }
 
 /** An open `{{` before the cursor, with whatever has been typed since. */
@@ -49,6 +51,7 @@ export const PropertiesEditor = ({
   value,
   onChange,
   variables,
+  isReadOnly,
 }: PropertiesEditorProps) => {
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const [reference, setReference] = useState<ActiveReference | null>(null);
@@ -117,12 +120,13 @@ export const PropertiesEditor = ({
   };
 
   return (
-    <Box {...classes.propertiesWrapStyle}>
+    <div {...classes.propertiesWrapStyle}>
       <Textarea
         id="event-properties"
         ref={areaRef}
         value={value}
         rows={6}
+        readOnly={isReadOnly}
         onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
           onChange(e.target.value);
           // After the value lands, so the cursor position is current.
@@ -132,15 +136,11 @@ export const PropertiesEditor = ({
         onClick={syncReference}
         onKeyDown={onKeyDown}
         onBlur={() => setTimeout(() => setReference(null), 120)}
-        style={{
-          resize: "vertical",
-          fontFamily: "var(--operon-typography-mono)",
-          fontSize: "12px",
-        }}
+        className={classes.propertiesStyle.className}
       />
 
       {matches.length > 0 && (
-        <Box {...classes.completionStyle}>
+        <div {...classes.completionStyle}>
           {matches.map((variable, index) => (
             <Button
               key={variable.id}
@@ -154,26 +154,23 @@ export const PropertiesEditor = ({
                 complete(variable.name);
               }}
               onMouseEnter={() => setHighlighted(index)}
-              className={classes.completionItemStyle.className}
-              style={{
-                backgroundColor:
-                  index === active
-                    ? "var(--operon-color-surface-sunken)"
-                    : undefined,
-              }}
+              className={cx(
+                classes.completionItemStyle.className,
+                index === active && classes.treeSelectedStyle.className,
+              )}
             >
               <span {...classes.completionNameStyle}>{variable.name}</span>
               <span {...classes.completionTypeStyle}>{variable.type}</span>
             </Button>
           ))}
-        </Box>
+        </div>
       )}
 
       {reference && matches.length === 0 && variables.length > 0 && (
-        <Box {...classes.completionEmptyStyle}>
+        <div {...classes.completionEmptyStyle}>
           No context variable starts with “{reference.query}”.
-        </Box>
+        </div>
       )}
-    </Box>
+    </div>
   );
 };

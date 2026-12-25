@@ -1,13 +1,5 @@
 import { RootDocument } from "#/modules/root-document";
 import "@morph-css/kit/css";
-import {
-  Braces,
-  Eye,
-  Layers,
-  LayoutDashboard,
-  Plug,
-  Terminal,
-} from "@operonstudio/icons";
 import operonMorphCss from "@operonstudio/ui/dist/morphcss.css?url";
 import operonCss from "@operonstudio/ui/dist/style.css?url";
 import type { QueryClient } from "@tanstack/react-query";
@@ -32,19 +24,8 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
     ],
     links: [
-      {
-        rel: "preconnect",
-        href: "https://fonts.googleapis.com",
-      },
-      {
-        rel: "preconnect",
-        href: "https://fonts.gstatic.com",
-        crossOrigin: "anonymous",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
-      },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       {
         rel: "preload",
         as: "style",
@@ -65,20 +46,5 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
     ],
   }),
-  staticData: {
-    sidebarGroups: [
-      {
-        title: "ANALYTICS",
-        items: [
-          { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
-          { label: "Install", icon: Plug, href: "/setup" },
-          { label: "Visual Editor", icon: Eye, href: "/visual-editor" },
-          { label: "Trackers", icon: Layers, href: "/trackers" },
-          { label: "Context", icon: Braces, href: "/context" },
-          { label: "Events", icon: Terminal, href: "/telemetry" },
-        ],
-      },
-    ],
-  },
   shellComponent: RootDocument,
 });
