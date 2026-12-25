@@ -78,7 +78,7 @@ export const SetupModule = () => {
               size="sm"
               onClick={() => setReplacing(true)}
             >
-              Replace
+              Make another
             </Button>
           )}
         </div>
@@ -163,7 +163,7 @@ export const SetupModule = () => {
           {others.length > 0 && (
             <Step
               title="Do the same for the next environment"
-              body="Ship the same code and change only the key. To see or replace another environment's key, switch to it at the top of the page."
+              body="Ship the same code and change only the key. To make another environment's key, switch to it at the top of the page."
             >
               <Panel>
                 {others.map((env) => (
@@ -189,10 +189,9 @@ export const SetupModule = () => {
         isOpen={replacing}
         onClose={() => setReplacing(false)}
         onConfirm={() => createKey(environment?.id ?? "")}
-        title={`Replace the key for ${environmentName}?`}
-        message="The old key stops working straight away, so sites that use it stop sending events until they have the new one."
-        confirmText="Replace key"
-        isDestructive
+        title={`Make another key for ${environmentName}?`}
+        message="You see it once. The current key keeps working until you revoke it under API keys, so you can move your site over first."
+        confirmText="Make key"
       />
     </Page>
   );
