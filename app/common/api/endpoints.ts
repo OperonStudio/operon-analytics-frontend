@@ -33,6 +33,10 @@ export const AnalyticsEndpoints = {
   TRACKER_ENABLED: (scope: Scope, trackerId: string) =>
     scoped(scope, `/trackers/${trackerId}/enabled`),
 
+  /** What promoting to an environment changes there. Without one, does it. */
+  PROMOTION: (scope: Scope, to?: string) =>
+    scoped(scope, "/trackers/promotion", to ? { to } : undefined),
+
   EVENTS: (scope: Scope, limit = 100) =>
     scoped(scope, "/events", { limit: String(limit) }),
 

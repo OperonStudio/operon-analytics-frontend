@@ -6,6 +6,7 @@ import type {
   AnalyticsEvent,
   ContextVariable,
   Overview,
+  Promotion,
   Tracker,
   TrackerInput,
 } from "./types";
@@ -59,6 +60,31 @@ export const toggleTrackerMutation = (scope: Scope) =>
       await operonApiClient.patch<Tracker>(
         AnalyticsEndpoints.TRACKER_ENABLED(scope, id),
         { enabled },
+      ),
+  });
+
+export const promotionQuery = (scope: Scope, to: string) =>
+  queryOptions({
+    queryKey: queryKeys.promotion(scope, to),
+    queryFn: async () =>
+      await operonApiClient.get<Promotion>(
+        AnalyticsEndpoints.PROMOTION(scope, to),
+      ),
+    enabled: isReady(scope) && Boolean(to),
+    // What is agreed to has to be what is there now.
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+export const promoteTrackersMutation = (scope: Scope) =>
+  mutationOptions({
+    mutationFn: async (input: {
+      targetEnvironmentId: string;
+      trackerIds: string[];
+    }) =>
+      await operonApiClient.post<{ promoted: number }>(
+        AnalyticsEndpoints.PROMOTION(scope),
+        input,
       ),
   });
 

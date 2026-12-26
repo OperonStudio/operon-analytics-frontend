@@ -22,6 +22,8 @@ export const queryKeys = {
   // Scope lists are keyed under "platform" by common/api/platform.ts, so a
   // workspace created there invalidates in one place.
   trackers: (scope: Scope) => [...scopePath(scope), "trackers"] as const,
+  promotion: (scope: Scope, to: string) =>
+    [...scopePath(scope), "promotion", to] as const,
   events: (scope: Scope) => [...scopePath(scope), "events"] as const,
   overview: (scope: Scope, trackerId?: string) =>
     [...scopePath(scope), "overview", trackerId ?? "all"] as const,

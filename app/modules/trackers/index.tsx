@@ -22,15 +22,17 @@ import { queryKeys } from "#/common/api/query-keys";
 import { TRIGGERS, type Tracker } from "#/common/api/types";
 import { useCan, useScope } from "#/common/scope";
 import { Page } from "#/components/page";
+import { PromoteTrackers } from "./promote";
 import * as classes from "./style";
 
 /** Every element bound to an event. They are made in the visual editor. */
 export const TrackersModule = () => {
   const queryClient = useQueryClient();
-  const { scope } = useScope();
+  const { scope, environments } = useScope();
   const canEdit = useCan()("editor");
   const trackers = useQuery(trackersQuery(scope));
   const [search, setSearch] = useState("");
+  const [isPromoting, setIsPromoting] = useState(false);
   const [deleting, setDeleting] = useState<Tracker | null>(null);
 
   const refresh = () =>
@@ -63,7 +65,25 @@ export const TrackersModule = () => {
   );
 
   return (
-    <Page title="Trackers" actions={trackers.data?.length ? editor : null}>
+    <Page
+      title="Trackers"
+      actions={
+        trackers.data?.length ? (
+          <>
+            {(environments.data?.length ?? 0) > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPromoting(true)}
+              >
+                Promote
+              </Button>
+            )}
+            {editor}
+          </>
+        ) : null
+      }
+    >
       <PageBody
         intro="Each tracker counts one thing people do on your site."
         tools={
@@ -164,6 +184,7 @@ export const TrackersModule = () => {
           />
         )}
       </PageBody>
+      {isPromoting && <PromoteTrackers onClose={() => setIsPromoting(false)} />}
       <ConfirmModal
         isOpen={deleting !== null}
         onClose={() => setDeleting(null)}
