@@ -8,6 +8,7 @@ import {
 } from "#/common/api/queries";
 import { queryKeys } from "#/common/api/query-keys";
 import { useScope } from "#/common/scope";
+import { isAllowedPage } from "./allowed";
 import { FROM_PAGE, parseMessage, postToPage, TO_PAGE } from "./bridge";
 import type {
   Binding,
@@ -60,7 +61,8 @@ export function useVisualEditor() {
   const [search, setSearch] = useState("");
 
   const queryClient = useQueryClient();
-  const { scope } = useScope();
+  const { scope, project, environment } = useScope();
+  const isBlocked = url !== "" && !isAllowedPage(url, project, environment);
   const { data: trackers = [] } = useQuery(trackersQuery(scope));
 
   const invalidateTrackers = () =>
@@ -130,6 +132,8 @@ export function useVisualEditor() {
   // Messages from the SDK inside the page.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
+      // Any window can post here. Only the framed page is listened to.
+      if (event.source !== frameRef.current?.contentWindow) return;
       const message = parseMessage(event.data);
       if (!message) return;
 
@@ -248,7 +252,8 @@ export function useVisualEditor() {
     draftUrl,
     setDraftUrl,
     load,
-    connection,
+    connection: isBlocked ? ("blocked" as const) : connection,
+    projectId: scope.projectId,
     setConnection,
     isInspecting,
     toggleInspecting,

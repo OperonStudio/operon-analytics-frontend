@@ -51,6 +51,10 @@ export function useSetup() {
     lastEvent: events.data?.[0],
     isCreatingKey: create.isPending,
     createKey: (environmentId: string) =>
-      create.mutate({ projectId: scope.projectId, environmentId }),
+      create.mutate({
+        projectId: scope.projectId,
+        environmentId,
+        name: "Install page",
+      }),
   };
 }

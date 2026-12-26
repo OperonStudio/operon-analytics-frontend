@@ -1,11 +1,29 @@
 import { EmptyState } from "@operonstudio/ui";
+import { CONSOLE_URLS, FRAME_HEADER } from "#/common/consoles";
 import type { VisualEditor } from "../hooks";
 import * as classes from "../style";
 
 /** The customer's page, framed, and why it is blank when it is. */
 export const EditorCanvas = ({ editor }: { editor: VisualEditor }) => (
   <div {...classes.canvasStyle}>
-    {editor.url ? (
+    {editor.connection === "blocked" ? (
+      <div {...classes.overlayStyle}>
+        <EmptyState
+          title="This address is not one of the project's allowed sites"
+          description={
+            <>
+              Add it in{" "}
+              <a
+                href={`${CONSOLE_URLS.compose}/projects/${editor.projectId}/settings`}
+              >
+                Project settings
+              </a>
+              . Localhost only works in Development.
+            </>
+          }
+        />
+      </div>
+    ) : editor.url ? (
       <>
         <iframe
           ref={editor.frameRef}
@@ -21,14 +39,14 @@ export const EditorCanvas = ({ editor }: { editor: VisualEditor }) => (
         {editor.connection === "no-sdk" && (
           <div {...classes.overlayStyle}>
             <EmptyState
-              title="The page loaded, but the SDK did not answer"
+              title="The SDK on this page did not answer"
               description={
                 <>
-                  Either the SDK is not installed on this page, or the site
-                  refuses to be shown inside another one. Check that{" "}
-                  <code>init()</code> runs here, and that the response has no{" "}
-                  <code>X-Frame-Options</code> or strict{" "}
-                  <code>frame-ancestors</code>.
+                  Check that <code>init()</code> runs on it, and that no ad
+                  blocker stops it. If the frame is empty, the site has to send{" "}
+                  <code>{FRAME_HEADER}</code> and no{" "}
+                  <code>X-Frame-Options</code>. For a site on your own computer,
+                  Chrome also has to be allowed to reach your local network.
                 </>
               }
             />

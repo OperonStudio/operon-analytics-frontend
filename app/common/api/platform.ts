@@ -196,12 +196,14 @@ export const regenerateKeyMutation = (workspaceId: string) =>
     mutationFn: async ({
       projectId,
       environmentId,
+      name,
     }: {
       projectId: string;
       environmentId: string;
+      name: string;
     }) =>
       await operonApiClient.post<MintedKey>(
         `${PlatformEndpoints.REGENERATE_KEY(workspaceId, projectId)}?environment=${environmentId}`,
-        {},
+        { name },
       ),
   });
