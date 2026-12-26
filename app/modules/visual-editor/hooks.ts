@@ -8,7 +8,7 @@ import {
 } from "#/common/api/queries";
 import { queryKeys } from "#/common/api/query-keys";
 import { useScope } from "#/common/scope";
-import { isAllowedPage } from "./allowed";
+import { isAllowedPage, pageAddress } from "./allowed";
 import { FROM_PAGE, parseMessage, postToPage, TO_PAGE } from "./bridge";
 import type {
   Binding,
@@ -198,14 +198,11 @@ export function useVisualEditor() {
   }, [connection]);
 
   const load = (next: string) => {
-    const trimmed = next.trim();
-    if (!trimmed) return;
-    const withScheme = /^https?:\/\//.test(trimmed)
-      ? trimmed
-      : `https://${trimmed}`;
+    const address = pageAddress(next);
+    if (!address) return;
 
-    setUrl(withScheme);
-    setDraftUrl(withScheme);
+    setUrl(address);
+    setDraftUrl(address);
     setConnection("loading");
     setElements([]);
     setSelectedId(null);

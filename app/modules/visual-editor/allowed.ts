@@ -22,3 +22,12 @@ export function isAllowedPage(
       environment?.name.trim().toLowerCase() === "development")
   );
 }
+
+/** What somebody typed, as a full address. A site on this computer has no https. */
+export function pageAddress(typed: string) {
+  const text = typed.trim();
+  if (!text || /^https?:\/\//i.test(text)) return text;
+  const plain = `http://${text}`;
+  const isLocal = URL.canParse(plain) && isLocalHost(new URL(plain).hostname);
+  return isLocal ? plain : `https://${text}`;
+}

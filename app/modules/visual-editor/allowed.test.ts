@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isAllowedPage } from "./allowed";
+import { isAllowedPage, pageAddress } from "./allowed";
 
 const project = (allowedOrigins?: string[]) => ({
   id: "p",
@@ -23,4 +23,15 @@ test.each([
   ["not an address", listed, "https://", development, false],
 ])("%s", (_name, site, url, environment, expected) => {
   expect(isAllowedPage(url, site, environment)).toBe(expected);
+});
+
+test.each([
+  ["localhost:5180", "http://localhost:5180"],
+  [" 127.0.0.1/shop ", "http://127.0.0.1/shop"],
+  ["localhost.example.com", "https://localhost.example.com"],
+  ["shop.test/pricing", "https://shop.test/pricing"],
+  ["https://localhost:5180", "https://localhost:5180"],
+  ["  ", ""],
+])("%s opens %s", (typed, address) => {
+  expect(pageAddress(typed)).toBe(address);
 });
