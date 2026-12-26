@@ -1,197 +1,204 @@
-import { Plug } from "@operonstudio/icons";
-import { Box, Button } from "@operonstudio/ui";
+import {
+  Badge,
+  Button,
+  DailyBars,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  formatDate,
+  LoadingRows,
+  MetricHeadline,
+  PageBody,
+  Panel,
+  StatTile,
+} from "@operonstudio/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { overviewQuery, trackersQuery } from "#/common/api/queries";
+import {
+  type Overview,
+  TRIGGERS,
+  type Tracker,
+  weekTotal,
+} from "#/common/api/types";
 import { useScope } from "#/common/scope";
-import * as classes from "./styles";
+import { Page } from "#/components/page";
+import * as classes from "./style";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const OpenEditor = () => (
+  <Link to="/visual-editor" style={{ textDecoration: "none" }}>
+    <Button size="sm">Pick something to count</Button>
+  </Link>
+);
 
-/**
- * Workspace overview.
- *
- * Every figure here is measured. The previous version drew a hand-built SVG
- * sparkline over invented numbers and a table of fabricated endpoint latencies,
- * which looks like a working product and tells you nothing.
- */
+/** What this project received, and one event of it up close. */
 export const DashboardModule = () => {
-  const { scope, isReady } = useScope();
-  const { data: overview, isLoading } = useQuery(overviewQuery(scope, 7));
-  const { data: trackers = [] } = useQuery(trackersQuery(scope));
+  const { scope } = useScope();
+  const overview = useQuery(overviewQuery(scope));
+  const trackers = useQuery(trackersQuery(scope));
+  const [pickedId, setPickedId] = useState("");
+  const picked =
+    trackers.data?.find((tracker) => tracker.id === pickedId) ??
+    trackers.data?.[0];
 
-  const daily = overview?.daily ?? [];
-  const peak = daily.reduce((max, point) => Math.max(max, point.count), 0);
-  const weekTotal = daily.reduce((sum, point) => sum + point.count, 0);
-
-  if (!isReady) {
+  const content = () => {
+    if (overview.isError || trackers.isError) {
+      return (
+        <ErrorState
+          title="Your events did not load"
+          onRetry={() => {
+            overview.refetch();
+            trackers.refetch();
+          }}
+        />
+      );
+    }
+    if (overview.isPending || trackers.isPending) {
+      return <LoadingRows rows={4} height={88} />;
+    }
+    if (trackers.data.length === 0 && overview.data.totalEvents === 0) {
+      return (
+        <EmptyState
+          title="Nothing is being counted yet"
+          description="Open your site in the visual editor, choose a button or an image, and give the event a name."
+          action={<OpenEditor />}
+        />
+      );
+    }
     return (
-      <Box {...classes.pageStyle}>
-        <Box {...classes.guideStyle}>
-          <Box {...classes.guideTextStyle}>
-            Choose a project and environment in the sidebar. Trackers and events
-            belong to one of each, so there is nothing to measure until both are
-            picked.
-          </Box>
-        </Box>
-      </Box>
+      <>
+        <div {...classes.tilesStyle}>
+          <StatTile
+            label="Events, last 7 days"
+            value={weekTotal(overview.data).toLocaleString()}
+            footer={`${overview.data.totalEvents.toLocaleString()} all time`}
+          />
+          <StatTile
+            label="Visitors, last 7 days"
+            value={overview.data.uniqueVisitors.toLocaleString()}
+          />
+          <StatTile
+            label="Counting now"
+            value={overview.data.activeTrackers.toLocaleString()}
+            footer={`${trackers.data.length.toLocaleString()} in total`}
+          />
+        </div>
+        <Panel title="Events per day">
+          <Week overview={overview.data} label="Events per day" />
+        </Panel>
+        {trackers.data.length > 0 && (
+          <DataTable
+            label="Trackers"
+            rows={trackers.data}
+            rowKey={(tracker) => tracker.id}
+            selectedKey={picked?.id}
+            columns={[
+              {
+                key: "event",
+                header: "Event",
+                cell: (tracker) => (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={tracker.id === picked?.id}
+                    onClick={() => setPickedId(tracker.id)}
+                    className={classes.eventButtonStyle.className}
+                  >
+                    {tracker.eventName}
+                  </Button>
+                ),
+              },
+              {
+                key: "last",
+                header: "Last counted",
+                cell: (tracker) =>
+                  tracker.lastFiredAt
+                    ? formatDate(tracker.lastFiredAt)
+                    : "Never",
+              },
+              {
+                key: "count",
+                header: "All time",
+                align: "right",
+                cell: (tracker) => (tracker.firedCount ?? 0).toLocaleString(),
+              },
+            ]}
+          />
+        )}
+      </>
     );
-  }
+  };
 
   return (
-    <Box {...classes.pageStyle}>
-      <Box {...classes.metricsStyle}>
-        <Metric
-          label="Events"
-          value={isLoading ? null : (overview?.totalEvents ?? 0)}
-          note={
-            weekTotal > 0
-              ? `${weekTotal.toLocaleString()} in last 7 days`
-              : "all time"
-          }
-        />
-        <Metric
-          label="Active trackers"
-          value={isLoading ? null : (overview?.activeTrackers ?? 0)}
-          note={
-            trackers.length > 0
-              ? `${trackers.length} bound in total`
-              : undefined
-          }
-        />
-        <Metric
-          label="Unique visitors"
-          value={isLoading ? null : (overview?.uniqueVisitors ?? 0)}
-        />
-      </Box>
-
-      <Box {...classes.gridStyle}>
-        <Box {...classes.panelStyle}>
-          <Box {...classes.panelHeaderStyle}>
-            <Box {...classes.panelTitleStyle}>
-              {weekTotal > 0 ? "Events" : "No events yet"}
-            </Box>
-            {weekTotal > 0 && (
-              <Box {...classes.panelMetaStyle}>
-                last 7 days · peak {peak.toLocaleString()}/day
-              </Box>
-            )}
-          </Box>
-
-          <Box {...classes.panelBodyStyle}>
-            {weekTotal > 0 ? (
-              <Chart daily={daily} peak={peak} />
-            ) : (
-              <Box {...classes.guideStyle}>
-                <Box {...classes.guideTextStyle}>
-                  Bind an element to an event in the visual editor, then load
-                  the page with the Operon SDK installed. Events show up here
-                  within a few seconds of firing.
-                </Box>
-                <Link to="/visual-editor" style={{ textDecoration: "none" }}>
-                  <Button size="sm" startIcon={<Plug size={14} />}>
-                    Open the visual editor
-                  </Button>
-                </Link>
-              </Box>
-            )}
-          </Box>
-        </Box>
-
-        <Box {...classes.panelStyle}>
-          <Box {...classes.panelHeaderStyle}>
-            <Box {...classes.panelTitleStyle}>Top events</Box>
-          </Box>
-          <Box {...classes.listStyle}>
-            {(overview?.topEvents ?? []).map((entry) => (
-              <Box key={entry.eventName} {...classes.listRowStyle}>
-                <Box {...classes.listLabelStyle}>{entry.eventName}</Box>
-                <Box {...classes.listCountStyle}>
-                  {entry.count.toLocaleString()}
-                </Box>
-              </Box>
-            ))}
-            {(overview?.topEvents ?? []).length === 0 && (
-              <Box {...classes.listEmptyStyle}>Ranked once events arrive.</Box>
-            )}
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+    <Page title="Events" actions={picked && <OpenEditor />}>
+      <div {...(picked ? classes.columnsStyle : classes.singleStyle)}>
+        <PageBody>{content()}</PageBody>
+        {picked && <TrackerPanel key={picked.id} tracker={picked} />}
+      </div>
+    </Page>
   );
 };
 
-function Metric({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: number | null;
-  note?: string;
-}) {
+/** Seven bars, or when the last event was if the week had none. */
+function Week({ overview, label }: { overview: Overview; label: string }) {
+  if (weekTotal(overview) > 0) {
+    return <DailyBars label={label} points={overview.daily} />;
+  }
   return (
-    <Box {...classes.metricStyle}>
-      <Box {...classes.metricLabelStyle}>{label}</Box>
-      <Box {...classes.metricValueStyle}>
-        {value === null ? "—" : value.toLocaleString()}
-      </Box>
-      {note && <Box {...classes.metricNoteStyle}>{note}</Box>}
-    </Box>
+    <p {...classes.quietStyle}>
+      No events in this period.{" "}
+      {overview.lastEventAt
+        ? `The last one arrived on ${formatDate(overview.lastEventAt)}.`
+        : "None have arrived so far."}
+    </p>
   );
 }
 
-/**
- * Daily counts. Each day is a column; a day with no events is a flat rule on
- * the baseline rather than a short bar, so nothing reads as traffic that did
- * not happen.
- */
-function Chart({
-  daily,
-  peak,
-}: {
-  daily: { date: string; count: number }[];
-  peak: number;
-}) {
-  const scale = Math.max(1, peak);
+function TrackerPanel({ tracker }: { tracker: Tracker }) {
+  const { scope } = useScope();
+  const overview = useQuery(overviewQuery(scope, tracker.id));
+  const trigger = TRIGGERS.find((t) => t.value === tracker.trigger);
 
   return (
-    <Box {...classes.chartStyle}>
-      <Box {...classes.axisStyle}>
-        <span>{peak.toLocaleString()}</span>
-        <span>0</span>
-      </Box>
-
-      <Box {...classes.chartMainStyle}>
-        <Box {...classes.plotStyle}>
-          {daily.map((point) => (
-            <Box
-              key={point.date}
-              {...classes.columnStyle}
-              title={`${point.date}: ${point.count.toLocaleString()} events`}
-            >
-              {point.count > 0 ? (
-                <Box
-                  {...classes.barStyle}
-                  style={{
-                    height: `${Math.max(2, (point.count / scale) * 100)}%`,
-                  }}
-                />
-              ) : (
-                <Box {...classes.barEmptyStyle} />
-              )}
-            </Box>
-          ))}
-        </Box>
-
-        <Box {...classes.chartLabelsStyle}>
-          {daily.map((point) => (
-            <Box key={point.date} {...classes.chartLabelStyle}>
-              {WEEKDAYS[new Date(`${point.date}T00:00:00Z`).getUTCDay()]}
-            </Box>
-          ))}
-        </Box>
-      </Box>
-    </Box>
+    <aside {...classes.panelStyle} aria-label={tracker.eventName}>
+      <div>
+        <div {...classes.nameRowStyle}>
+          <h2 {...classes.nameStyle}>{tracker.eventName}</h2>
+          <Badge color={tracker.enabled ? "success" : "neutral"} dot>
+            {tracker.enabled ? "Counting" : "Paused"}
+          </Badge>
+        </div>
+        <p {...classes.quietStyle}>
+          Counts when {trigger?.hint ?? tracker.trigger}
+        </p>
+      </div>
+      {overview.isError ? (
+        <ErrorState onRetry={() => overview.refetch()} />
+      ) : overview.isPending ? (
+        <LoadingRows rows={2} height={72} />
+      ) : (
+        <>
+          <MetricHeadline
+            label="In the last 7 days"
+            value={weekTotal(overview.data).toLocaleString()}
+          />
+          <Week
+            overview={overview.data}
+            label={`${tracker.eventName} per day`}
+          />
+        </>
+      )}
+      <dl {...classes.factsStyle}>
+        <dt>Element</dt>
+        <dd>{tracker.operonId}</dd>
+        {tracker.sourceUrl && (
+          <>
+            <dt>Picked on</dt>
+            <dd>{tracker.sourceUrl}</dd>
+          </>
+        )}
+      </dl>
+    </aside>
   );
 }

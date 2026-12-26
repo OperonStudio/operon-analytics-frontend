@@ -1,243 +1,228 @@
-import { Box, Button, toast } from "@operonstudio/ui";
-import { SDK_PACKAGE } from "#/common/constants";
+import {
+  Badge,
+  Button,
+  ConfirmModal,
+  CopyValue,
+  ErrorState,
+  formatDateTime,
+  LoadingRows,
+  PageBody,
+  Panel,
+  PanelRow,
+} from "@operonstudio/ui";
+import { type ReactNode, useState } from "react";
+import { SDK_PACKAGE } from "#/common/consoles";
+import { useCan } from "#/common/scope";
+import { Page } from "#/components/page";
 import { useSetup } from "./hooks";
 import * as classes from "./style";
 
+const INIT = `import { init } from "${SDK_PACKAGE}";
+
+init({
+  uniqueId: "data-operon-id",
+  apiKey: import.meta.env.VITE_OPERON_KEY,
+});`;
+
 /**
- * Getting the SDK into a customer's app, and proving it worked.
- *
- * The order matters and is the whole point of the page: install, point it at
- * one environment, watch a real event arrive, then do the same for the next
- * environment. Promotion is the last step rather than a separate feature,
- * because the only thing that changes between environments is the key — the
- * code shipped is identical — and a page that shows both together is what makes
- * that obvious.
+ * Getting the SDK into a customer's app and proving it worked. The order is
+ * the point: install, one environment's key, a real event arriving, then the
+ * next environment, where only the key changes.
  */
 export const SetupModule = () => {
   const {
     project,
     environment,
-    environmentStatuses,
-    keyPrefix,
-    hasKey,
+    environments,
+    keys,
+    currentKey,
     minted,
+    events,
+    lastEvent,
     createKey,
     isCreatingKey,
-    isReceiving,
-    eventCount,
-    isReady,
   } = useSetup();
-
-  if (!isReady) {
-    return (
-      <Box {...classes.pageStyle}>
-        <Box {...classes.bodyStyle}>
-          Pick a project and an environment to see its install instructions.
-        </Box>
-      </Box>
-    );
-  }
-
+  const canCreate = useCan()("owner");
+  const [replacing, setReplacing] = useState(false);
   const environmentName = environment?.name ?? "this environment";
-  const currentKey = minted[environment?.id ?? ""] ?? "";
+  const mintedHere = minted[environment?.id ?? ""];
+  const others = environments.filter((env) => env.id !== environment?.id);
+
+  const keyStep = () => {
+    if (keys.isError) return <ErrorState onRetry={() => keys.refetch()} />;
+    if (keys.isPending) return <LoadingRows rows={1} />;
+    if (mintedHere) {
+      return (
+        <>
+          <Code text={`VITE_OPERON_KEY=${mintedHere}`} label="the key" />
+          <p {...classes.textStyle}>
+            Copy it now. It is shown once and cannot be read back.
+          </p>
+        </>
+      );
+    }
+    if (currentKey) {
+      return (
+        <div {...classes.rowStyle}>
+          <span {...classes.textStyle}>
+            {environmentName} already has a key
+            {currentKey.prefix && (
+              <>
+                , <code>{currentKey.prefix}</code>
+              </>
+            )}
+            . Its value cannot be read back.
+          </span>
+          {canCreate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setReplacing(true)}
+            >
+              Make another
+            </Button>
+          )}
+        </div>
+      );
+    }
+    return canCreate ? (
+      <div>
+        <Button
+          loading={isCreatingKey}
+          onClick={() => createKey(environment?.id ?? "")}
+        >
+          Create key
+        </Button>
+      </div>
+    ) : (
+      <p {...classes.textStyle}>
+        {environmentName} has no key yet. An owner of this workspace can create
+        one.
+      </p>
+    );
+  };
 
   return (
-    <Box {...classes.pageStyle}>
-      <Step
-        number={1}
-        title={`Install the SDK in ${project?.name ?? "your app"}`}
-        body="No dependencies. Runs in the browser."
-      >
-        <CodeBlock text={`npm install ${SDK_PACKAGE}`} />
-      </Step>
-
-      <Step
-        number={2}
-        title={`Create a key for ${environmentName}`}
-        body="Publishable. It sends events and reads nothing back, so it is safe in your bundle."
-      >
-        {currentKey ? (
-          <>
-            <CodeBlock text={`VITE_OPERON_KEY=${currentKey}`} />
-            <Box {...classes.warningStyle}>
-              Copy this now. It is stored hashed and never shown again.
-            </Box>
-          </>
-        ) : hasKey ? (
-          <Box {...classes.rowStyle}>
-            <Box {...classes.mutedStyle}>
-              This environment already has a key, prefix{" "}
-              <code>{keyPrefix}</code>. Its value cannot be read back.
-            </Box>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={isCreatingKey}
-              onClick={() => createKey(environment?.id ?? "")}
+    <Page title="Install">
+      <PageBody intro="Add the SDK to your site once, then choose what to count from here without a new release.">
+        <ol {...classes.stepsStyle}>
+          <Step
+            title={`Install the SDK in ${project?.name ?? "your app"}`}
+            body="It has no dependencies and runs in the browser."
+          >
+            <Code text={`npm install ${SDK_PACKAGE}`} label="the command" />
+          </Step>
+          <Step
+            title={`Get the key for ${environmentName}`}
+            body="It is made to be public, so it is safe to ship in your site."
+          >
+            {keyStep()}
+          </Step>
+          <Step
+            title="Start it where your app starts"
+            body={
+              <>
+                Put <code>data-operon-id</code> on anything you may want to
+                count. The visual editor finds it there.
+              </>
+            }
+          >
+            <Code text={INIT} label="the code" />
+          </Step>
+          <Step
+            title="Check that events arrive"
+            body={`Open your app in ${environmentName} and click something you are counting.`}
+          >
+            {events.isError ? (
+              <ErrorState onRetry={() => events.refetch()} />
+            ) : lastEvent ? (
+              <div {...classes.rowStyle}>
+                <Badge color="success" dot>
+                  Events are arriving
+                </Badge>
+                <span {...classes.textStyle}>
+                  Last one: <code>{lastEvent.eventName}</code>,{" "}
+                  {formatDateTime(lastEvent.receivedAt)}
+                </span>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <Badge color="neutral" dot>
+                    Nothing yet
+                  </Badge>
+                </div>
+                <p {...classes.textStyle}>
+                  This page keeps checking. If nothing comes, look at three
+                  things: the key belongs to {environmentName}, at least one
+                  tracker is on, and the element has the{" "}
+                  <code>data-operon-id</code> attribute.
+                </p>
+              </>
+            )}
+          </Step>
+          {others.length > 0 && (
+            <Step
+              title="Do the same for the next environment"
+              body="Ship the same code and change only the key. To make another environment's key, switch to it at the top of the page."
             >
-              Create a new one
-            </Button>
-          </Box>
-        ) : (
-          <Box {...classes.rowStyle}>
-            <Button
-              size="sm"
-              disabled={isCreatingKey}
-              onClick={() => createKey(environment?.id ?? "")}
-            >
-              {isCreatingKey ? "Creating…" : "Create key"}
-            </Button>
-          </Box>
-        )}
-      </Step>
-
-      <Step
-        number={3}
-        title="Initialise it once"
-        body="Where your app starts. Read the key from the environment, not from source."
-      >
-        <CodeBlock
-          text={`import { init } from "${SDK_PACKAGE}";
-
-init({
-  uniqueId: "data-operon-id",
-  apiKey: import.meta.env.VITE_OPERON_KEY,
-});`}
-        />
-        <Box {...classes.bodyStyle}>
-          Put <code>data-operon-id</code> on anything you want to bind an event
-          to. What fires is decided in the Visual Editor, so adding one later
-          needs no release.
-        </Box>
-      </Step>
-
-      <Step
-        number={4}
-        title="Check it is working"
-        body="Run your app and click something."
-      >
-        <Box {...classes.statusStyle}>
-          <span
-            {...classes.dotStyle}
-            style={{
-              ...classes.dotStyle.style,
-              background: isReceiving
-                ? "var(--operon-color-success, #0f8b4c)"
-                : "var(--operon-color-text-subtle, #b4b0b3)",
-            }}
-          />
-          {isReceiving
-            ? `Receiving events. ${eventCount} in the recent window.`
-            : `No events from ${environmentName} yet. This keeps checking.`}
-        </Box>
-        {!isReceiving && (
-          <Box {...classes.bodyStyle}>
-            If nothing arrives: check the key belongs to{" "}
-            <strong>{environmentName}</strong>, that at least one tracker is
-            enabled, and that the element you are clicking carries the attribute
-            you passed as <code>uniqueId</code>.
-          </Box>
-        )}
-      </Step>
-
-      <Step
-        number={5}
-        title="Promote to another environment"
-        body="Same code, different key."
-      >
-        {environmentStatuses.map((env) => (
-          <Box key={env.id} {...classes.envRowStyle}>
-            <Box>
-              <Box {...classes.envNameStyle}>
-                {env.name}
-                {env.isCurrent ? " (selected)" : ""}
-              </Box>
-              <Box {...classes.mutedStyle}>
-                {minted[env.id]
-                  ? "Key created just now — copy it below"
-                  : env.hasKey
-                    ? `Has a key, prefix ${env.prefix}`
-                    : env.isCurrent
-                      ? "No key yet"
-                      : "Switch to it to see or create its key"}
-              </Box>
-            </Box>
-            <Button
-              size="sm"
-              variant={env.hasKey ? "ghost" : "primary"}
-              disabled={isCreatingKey}
-              onClick={() => createKey(env.id)}
-            >
-              {env.hasKey ? "New key" : "Create key"}
-            </Button>
-          </Box>
-        ))}
-
-        {Object.entries(minted)
-          .filter(([envId]) => envId !== environment?.id)
-          .map(([envId, value]) => {
-            const name =
-              environmentStatuses.find((e) => e.id === envId)?.name ?? envId;
-            return (
-              <Box key={envId}>
-                <Box {...classes.bodyStyle}>Key for {name}:</Box>
-                <CodeBlock text={`VITE_OPERON_KEY=${value}`} />
-              </Box>
-            );
-          })}
-
-        <Box {...classes.bodyStyle}>Add more environments in Studio.</Box>
-      </Step>
-    </Box>
+              <Panel>
+                {others.map((env) => (
+                  <PanelRow
+                    key={env.id}
+                    label={env.name}
+                    value={
+                      minted[env.id] && (
+                        <CopyValue
+                          value={minted[env.id]}
+                          label={`the key for ${env.name}`}
+                        />
+                      )
+                    }
+                  />
+                ))}
+              </Panel>
+            </Step>
+          )}
+        </ol>
+      </PageBody>
+      <ConfirmModal
+        isOpen={replacing}
+        onClose={() => setReplacing(false)}
+        onConfirm={() => createKey(environment?.id ?? "")}
+        title={`Make another key for ${environmentName}?`}
+        message="You see it once. The current key keeps working until you revoke it under API keys, so you can move your site over first."
+        confirmText="Make key"
+      />
+    </Page>
   );
 };
 
 function Step({
-  number,
   title,
   body,
   children,
 }: {
-  number: number;
   title: string;
-  body: string;
-  children: React.ReactNode;
+  body: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <Box {...classes.stepStyle}>
-      <Box {...classes.stepHeaderStyle}>
-        <span {...classes.stepNumberStyle}>{number}</span>
-        <span {...classes.stepTitleStyle}>{title}</span>
-      </Box>
-      <Box {...classes.bodyStyle}>{body}</Box>
+    <li {...classes.stepStyle}>
+      <h2 {...classes.titleStyle}>{title}</h2>
+      <p {...classes.textStyle}>{body}</p>
       {children}
-    </Box>
+    </li>
   );
 }
 
-function CodeBlock({ text }: { text: string }) {
+function Code({ text, label }: { text: string; label: string }) {
   return (
-    <Box>
-      <Box {...classes.codeBlockStyle}>{text}</Box>
-      <Box {...classes.rowStyle} style={{ marginTop: "8px" }}>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              toast.success("Copied");
-            } catch {
-              // Clipboard access is denied outside a secure context and in
-              // some embedded browsers. The text is on screen either way, so
-              // say what happened rather than failing silently.
-              toast.error("Could not copy. Select the text and copy it.");
-            }
-          }}
-        >
-          Copy
-        </Button>
-      </Box>
-    </Box>
+    <div {...classes.codeStyle}>
+      <pre {...classes.preStyle}>{text}</pre>
+      <CopyValue value={text} label={label}>
+        {null}
+      </CopyValue>
+    </div>
   );
 }

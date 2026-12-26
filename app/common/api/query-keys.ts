@@ -23,8 +23,8 @@ export const queryKeys = {
   // workspace created there invalidates in one place.
   trackers: (scope: Scope) => [...scopePath(scope), "trackers"] as const,
   events: (scope: Scope) => [...scopePath(scope), "events"] as const,
-  overview: (scope: Scope, days: number) =>
-    [...scopePath(scope), "overview", days] as const,
+  overview: (scope: Scope, trackerId?: string) =>
+    [...scopePath(scope), "overview", trackerId ?? "all"] as const,
 
   contextVariables: (workspaceId: string) =>
     ["workspaces", workspaceId, "contexts"] as const,

@@ -1,7 +1,14 @@
-import { Trash2 } from "@operonstudio/icons";
-import { Box, Button, Dropdown, Input, toast } from "@operonstudio/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Field,
+  Input,
+  Select,
+  toast,
+} from "@operonstudio/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import {
   checkProperties,
   interpolate,
@@ -9,24 +16,17 @@ import {
 } from "#/common/api/interpolation";
 import { contextVariablesQuery } from "#/common/api/queries";
 import { triggersFor } from "#/common/api/types";
-import { useScope } from "#/common/scope";
+import { useCan, useScope } from "#/common/scope";
 import type { VisualEditor } from "../hooks";
 import * as classes from "../style";
 import {
   DEFAULT_TRIGGER_CONFIG,
-  TRIGGERS,
   type Trigger,
   type TriggerConfig,
 } from "../types";
 import { PropertiesEditor } from "./PropertiesEditor";
 
-/**
- * Binds the selected element to an event.
- *
- * This is the whole point of the product: the developer adds a tracking
- * attribute once, and this pane is where someone who does not write code
- * decides what firing on it means.
- */
+/** Decides what counting the selected element means. */
 export const EventInspector = ({ editor }: { editor: VisualEditor }) => {
   const selected = editor.selected;
   const existing = selected ? editor.bindings[selected.operonId] : undefined;
@@ -37,13 +37,11 @@ export const EventInspector = ({ editor }: { editor: VisualEditor }) => {
   const [properties, setProperties] = useState("{}");
 
   const { scope } = useScope();
+  const canEdit = useCan()("editor");
   const { data: variables = [] } = useQuery(
     contextVariablesQuery(scope.workspaceId),
   );
 
-  // Reference errors are worth catching here: a typo like {{ userID }} for
-  // userId reaches the analytics destination as a literal string, and is only
-  // noticed days later when the data is wrong.
   // The SDK reports what the element can do, so a trigger that could never
   // fire on it is never offered.
   const triggerOptions = useMemo(
@@ -80,30 +78,27 @@ export const EventInspector = ({ editor }: { editor: VisualEditor }) => {
 
   if (!selected) {
     return (
-      <Box {...classes.panelStyle}>
-        <Box {...classes.panelHeaderStyle}>
-          <span>Event</span>
-        </Box>
-        <Box {...classes.inspectorEmptyStyle}>
-          Pick an element on the left, or turn on Inspect and click one in the
-          page.
-        </Box>
-      </Box>
+      <section {...classes.panelStyle} aria-label="Event">
+        <h2 {...classes.panelTitleStyle}>Event</h2>
+        <p {...classes.quietStyle}>
+          Choose an element from the list, or pick one on the page itself.
+        </p>
+      </section>
     );
   }
 
-  const save = () => {
-    const name = eventName.trim();
-    if (!name) {
+  const definition = available.find(
+    (t) => t.definition.value === trigger,
+  )?.definition;
+
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (!eventName.trim()) {
       toast.error("Give the event a name");
       return;
     }
-    if (check.errors.length > 0) {
-      toast.error(check.errors[0]);
-      return;
-    }
     editor.bind(selected.operonId, {
-      eventName: name,
+      eventName: eventName.trim(),
       trigger,
       triggerConfig,
       properties,
@@ -111,161 +106,125 @@ export const EventInspector = ({ editor }: { editor: VisualEditor }) => {
   };
 
   return (
-    <Box {...classes.panelStyle}>
-      <Box {...classes.panelHeaderStyle}>
-        <span>Event</span>
-        {existing && <span {...classes.boundBadgeStyle}>bound</span>}
-      </Box>
-
-      {/* Clicking a row and seeing nothing move is the most confusing thing
-          this editor can do. The page reports back why. */}
+    <section {...classes.panelStyle} aria-label="Event">
+      <div {...classes.panelHeaderStyle}>
+        <h2 {...classes.elementStyle}>{selected.operonId}</h2>
+        <Badge color={existing ? "success" : "neutral"} dot>
+          {existing ? "Counting" : "Not counted"}
+        </Badge>
+      </div>
+      {selected.text && <p {...classes.quietStyle}>“{selected.text}”</p>}
       {editor.visibility === "hidden" && (
-        <Box {...classes.noticeStyle}>
-          This element is on the page but not visible right now. It may be
-          inside a modal, tab or menu that is closed. You can still bind an
-          event to it.
-        </Box>
+        <Alert variant="info">
+          It is on the page but not showing, perhaps in a closed menu or tab.
+          You can still count it.
+        </Alert>
       )}
       {editor.visibility === "missing" && (
-        <Box {...classes.noticeStyle}>
-          This element is no longer on the page. It may render only in a
-          different state, or its tracking attribute may have been removed.
-        </Box>
+        <Alert variant="warning">
+          It is no longer on the page. It may only show at times, or its
+          data-operon-id was removed.
+        </Alert>
       )}
-
-      <Box {...classes.inspectorStyle}>
-        <Box>
-          <Box {...classes.fieldLabelStyle}>Element</Box>
-          <Box {...classes.targetStyle}>{selected.operonId}</Box>
-          {selected.text && (
-            <Box {...classes.targetTextStyle}>“{selected.text}”</Box>
-          )}
-        </Box>
-
-        <Box>
-          <label {...classes.fieldLabelStyle} htmlFor="event-name">
-            Event name
-          </label>
+      <form onSubmit={save} {...classes.formStyle}>
+        <Field
+          label="Event name"
+          htmlFor="event-name"
+          required
+          hint="What you will look for in the numbers."
+        >
           <Input
             id="event-name"
             value={eventName}
-            onChange={(e) => setEventName(e.target.value)}
+            onChange={(event) => setEventName(event.target.value)}
             placeholder="checkout_started"
+            readOnly={!canEdit}
             fullWidth
           />
-          <Box {...classes.fieldHintStyle}>
-            This is the name your analytics tool receives.
-          </Box>
-        </Box>
-
-        <Box>
-          <Box {...classes.fieldLabelStyle} id="trigger-label">
-            Fires on
-          </Box>
-          <Dropdown
-            onSelect={(value) => {
-              const next = value as Trigger;
-              setTrigger(next);
-              setTriggerConfig(DEFAULT_TRIGGER_CONFIG[next]);
-            }}
-            containerStyle={{ width: "100%" }}
-            items={available.map((t) => ({
+        </Field>
+        <Field
+          label="Counts on"
+          htmlFor="event-trigger"
+          hint={
+            <>
+              Counts when {definition?.hint}.
+              {unavailable.length > 0 &&
+                ` Not possible on this <${selected.tag}>: ${unavailable
+                  .map((t) => t.definition.label.toLowerCase())
+                  .join(", ")}.`}
+            </>
+          }
+        >
+          <Select
+            id="event-trigger"
+            value={trigger}
+            disabled={!canEdit}
+            options={available.map((t) => ({
               value: t.definition.value,
               label: t.definition.label,
             }))}
-            trigger={
-              <Button
-                variant="outline"
-                aria-labelledby="trigger-label"
-                style={{ width: "100%", justifyContent: "space-between" }}
-              >
-                {TRIGGERS.find((t) => t.value === trigger)?.label}
-              </Button>
-            }
+            onChange={(event) => {
+              const next = event.target.value as Trigger;
+              setTrigger(next);
+              setTriggerConfig(DEFAULT_TRIGGER_CONFIG[next]);
+            }}
           />
-          <Box {...classes.fieldHintStyle}>
-            Fires when {TRIGGERS.find((t) => t.value === trigger)?.hint}.{" "}
-            {TRIGGERS.find((t) => t.value === trigger)?.detail}
-          </Box>
-
-          {/* Naming what is missing is more useful than quietly offering fewer
-              options, which reads as the picker being broken. */}
-          {unavailable.length > 0 && (
-            <Box {...classes.unavailableStyle}>
-              Not available on a &lt;{selected.tag}&gt;:{" "}
-              {unavailable
-                .map((t) => t.definition.label.toLowerCase())
-                .join(", ")}
-              .
-            </Box>
-          )}
-
-          <TriggerSettings
-            trigger={trigger}
-            config={triggerConfig}
-            onChange={setTriggerConfig}
-          />
-        </Box>
-
-        <Box>
-          <label {...classes.fieldLabelStyle} htmlFor="event-properties">
-            Properties
-          </label>
+        </Field>
+        <TriggerSettings
+          trigger={trigger}
+          config={triggerConfig}
+          onChange={setTriggerConfig}
+        />
+        <Field
+          label="Properties"
+          htmlFor="event-properties"
+          hint={
+            check.errors[0] ?? (
+              <>
+                Sent with the event. Write <code>{"{{ name }}"}</code> to send a
+                context variable.
+              </>
+            )
+          }
+        >
           <PropertiesEditor
             value={properties}
             onChange={setProperties}
             variables={variables}
+            isReadOnly={!canEdit}
           />
-
-          {check.errors.length > 0 ? (
-            <Box {...classes.fieldErrorStyle}>{check.errors[0]}</Box>
-          ) : (
-            <Box {...classes.fieldHintStyle}>
-              Sent alongside the event. Reference a context variable with{" "}
-              <code>{"{{ userId }}"}</code>.
-            </Box>
-          )}
-
-          {/* What actually goes out, with sample values substituted, so the
-              author is not reasoning about the result in their head. */}
-          {preview && (
-            <Box {...classes.previewStyle}>
-              <Box {...classes.previewLabelStyle}>Sends</Box>
-              {preview}
-            </Box>
-          )}
-        </Box>
-
-        <Box {...classes.inspectorActionsStyle}>
-          {existing && (
+        </Field>
+        {preview && (
+          <div>
+            <p {...classes.quietStyle}>For example, this is sent:</p>
+            <pre {...classes.previewStyle}>{preview}</pre>
+          </div>
+        )}
+        {canEdit && (
+          <div {...classes.actionsStyle}>
             <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.unbind(selected.operonId)}
-              style={{ color: "var(--operon-color-danger)", gap: 6 }}
+              type="submit"
+              disabled={check.errors.length > 0}
+              loading={editor.isSaving}
             >
-              <Trash2 size={14} /> Remove
+              {existing ? "Save" : "Start counting"}
             </Button>
-          )}
-          <Button
-            size="sm"
-            onClick={save}
-            disabled={check.errors.length > 0 || editor.isSaving}
-          >
-            {existing ? "Update" : "Bind event"}
-          </Button>
-        </Box>
-      </Box>
-    </Box>
+            {existing && (
+              <Button
+                variant="ghost"
+                onClick={() => editor.unbind(selected.operonId)}
+              >
+                Stop counting
+              </Button>
+            )}
+          </div>
+        )}
+      </form>
+    </section>
   );
 };
 
-/**
- * Thresholds for the triggers that need them.
- *
- * A bare hover or one pixel of an element entering the viewport is not intent,
- * so these are what make those two triggers worth having at all.
- */
+/** Hover and visibility need a threshold, or every passing cursor counts. */
 function TriggerSettings({
   trigger,
   config,
@@ -275,69 +234,57 @@ function TriggerSettings({
   config: TriggerConfig;
   onChange: (next: TriggerConfig) => void;
 }) {
-  const set = (patch: Partial<TriggerConfig>) =>
-    onChange({ ...config, ...patch });
-
-  const numeric = (value: string) => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : undefined;
-  };
-
   if (trigger === "visible") {
     return (
-      <Box {...classes.settingsRowStyle}>
-        <Box {...classes.settingStyle}>
-          <label {...classes.settingLabelStyle} htmlFor="visible-threshold">
-            At least
-          </label>
+      <div {...classes.settingsStyle}>
+        <Field label="Percent on screen" htmlFor="visible-threshold">
           <Input
             id="visible-threshold"
             type="number"
             min={1}
             max={100}
-            value={String(config.thresholdPercent ?? 50)}
-            onChange={(e) => set({ thresholdPercent: numeric(e.target.value) })}
+            value={config.thresholdPercent ?? 50}
+            onChange={(event) =>
+              onChange({
+                ...config,
+                thresholdPercent: event.target.valueAsNumber || undefined,
+              })
+            }
           />
-          <Box {...classes.settingSuffixStyle}>% on screen</Box>
-        </Box>
-        <Box {...classes.settingStyle}>
-          <label {...classes.settingLabelStyle} htmlFor="visible-duration">
-            For
-          </label>
+        </Field>
+        <Field label="For, in ms" htmlFor="visible-duration">
           <Input
             id="visible-duration"
             type="number"
             min={0}
             step={100}
-            value={String(config.minDurationMs ?? 1000)}
-            onChange={(e) => set({ minDurationMs: numeric(e.target.value) })}
+            value={config.minDurationMs ?? 1000}
+            onChange={(event) =>
+              onChange({
+                ...config,
+                minDurationMs: event.target.valueAsNumber || 0,
+              })
+            }
           />
-          <Box {...classes.settingSuffixStyle}>ms</Box>
-        </Box>
-      </Box>
+        </Field>
+      </div>
     );
   }
-
   if (trigger === "hover") {
     return (
-      <Box {...classes.settingsRowStyle}>
-        <Box {...classes.settingStyle}>
-          <label {...classes.settingLabelStyle} htmlFor="hover-dwell">
-            Rests for
-          </label>
-          <Input
-            id="hover-dwell"
-            type="number"
-            min={0}
-            step={100}
-            value={String(config.dwellMs ?? 1000)}
-            onChange={(e) => set({ dwellMs: numeric(e.target.value) })}
-          />
-          <Box {...classes.settingSuffixStyle}>ms</Box>
-        </Box>
-      </Box>
+      <Field label="The pointer rests for, in ms" htmlFor="hover-dwell">
+        <Input
+          id="hover-dwell"
+          type="number"
+          min={0}
+          step={100}
+          value={config.dwellMs ?? 1000}
+          onChange={(event) =>
+            onChange({ ...config, dwellMs: event.target.valueAsNumber || 0 })
+          }
+        />
+      </Field>
     );
   }
-
   return null;
 }

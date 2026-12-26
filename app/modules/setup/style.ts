@@ -1,121 +1,76 @@
 import { css } from "@morph-css/kit";
-import {
-  DESKTOP_QUERY,
-  PAGE_PADDING,
-  PAGE_PADDING_MOBILE,
-} from "#/common/layout";
 
-export const pageStyle = css({
-  padding: PAGE_PADDING_MOBILE,
+export const stepsStyle = css({
   display: "flex",
   flexDirection: "column",
-  gap: "24px",
-  maxWidth: "860px",
-  [DESKTOP_QUERY]: { padding: PAGE_PADDING },
+  gap: "32px",
+  margin: 0,
+  padding: 0,
+  listStyle: "none",
+  counterReset: "step",
 });
 
 export const stepStyle = css({
-  borderRadius: "var(--operon-radius-xl)",
-  backgroundColor: "var(--operon-color-surface-sunken)",
-  padding: "20px",
+  position: "relative",
   display: "flex",
   flexDirection: "column",
-  gap: "12px",
-});
-
-export const stepHeaderStyle = css({
-  display: "flex",
-  alignItems: "center",
   gap: "10px",
+  minWidth: 0,
+  paddingLeft: "40px",
+  counterIncrement: "step",
+  "&::before": {
+    content: "counter(step)",
+    position: "absolute",
+    left: 0,
+    top: "-2px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "26px",
+    height: "26px",
+    borderRadius: "var(--operon-radius-md)",
+    backgroundColor: "var(--operon-color-surface-sunken)",
+    fontSize: "var(--operon-font-size-sm)",
+    fontWeight: 600,
+  },
 });
 
-export const stepNumberStyle = css({
-  width: "24px",
-  height: "24px",
-  flexShrink: 0,
-  borderRadius: "999px",
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontSize: "12px",
+export const titleStyle = css({
+  margin: 0,
+  fontSize: "var(--operon-font-size-md)",
   fontWeight: 600,
-  background: "var(--operon-color-primary)",
-  color: "var(--operon-color-text-inverse)",
 });
 
-export const stepTitleStyle = css({
-  fontSize: "15px",
-  fontWeight: 600,
-  color: "var(--operon-color-text)",
-});
-
-export const bodyStyle = css({
-  fontSize: "13px",
-  lineHeight: 1.6,
+export const textStyle = css({
+  margin: 0,
   color: "var(--operon-color-text-muted)",
-});
-
-export const codeBlockStyle = css({
-  position: "relative",
-  fontFamily: "var(--operon-typography-mono)",
-  fontSize: "12px",
-  lineHeight: 1.7,
-  whiteSpace: "pre",
-  overflowX: "auto",
-  padding: "12px 14px",
-  borderRadius: "var(--operon-radius-lg)",
-  background: "var(--operon-color-surface-sunken)",
-  color: "var(--operon-color-text)",
+  maxWidth: "80ch",
+  lineHeight: 1.5,
+  overflowWrap: "anywhere",
 });
 
 export const rowStyle = css({
   display: "flex",
-  alignItems: "center",
-  gap: "8px",
   flexWrap: "wrap",
-});
-
-export const statusStyle = css({
-  display: "inline-flex",
   alignItems: "center",
-  gap: "8px",
-  fontSize: "13px",
-  fontWeight: 500,
+  gap: "8px 12px",
 });
 
-export const dotStyle = css({
-  width: "8px",
-  height: "8px",
-  borderRadius: "999px",
-  flexShrink: 0,
-});
-
-export const envRowStyle = css({
+export const codeStyle = css({
   display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: "12px",
-  padding: "10px 12px",
-  border: "1px solid var(--operon-color-border)",
-  borderRadius: "var(--operon-radius-md, 10px)",
+  alignItems: "flex-start",
+  gap: "8px",
+  padding: "12px 14px",
+  borderRadius: "var(--operon-radius-lg)",
+  backgroundColor: "var(--operon-color-surface-sunken)",
 });
 
-export const envNameStyle = css({
-  fontSize: "13px",
-  fontWeight: 500,
-  color: "var(--operon-color-text)",
-});
-
-export const mutedStyle = css({
-  fontSize: "12px",
-  color: "var(--operon-color-text-subtle)",
-});
-
-export const warningStyle = css({
-  fontSize: "12px",
+export const preStyle = css({
+  flex: 1,
+  minWidth: 0,
+  margin: 0,
+  overflowX: "auto",
+  fontFamily: "var(--operon-typography-mono)",
+  fontSize: "var(--operon-font-size-sm)",
   lineHeight: 1.6,
-  padding: "10px 12px",
-  borderRadius: "var(--operon-radius-md, 10px)",
-  border: "1px solid var(--operon-color-warning, #b4790c)",
-  color: "var(--operon-color-text)",
 });

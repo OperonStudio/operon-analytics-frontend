@@ -1,6 +1,6 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { operonApiClient } from "#/libs/apiClient";
-import type { Environment, Project, Workspace } from "./types";
+import type { Environment, Member, Project, Workspace } from "./types";
 
 /**
  * The platform API: workspaces, environments, projects and API keys.
@@ -41,6 +41,9 @@ export const PlatformEndpoints = {
   PROJECT: (workspaceId: string, projectId: string) =>
     `${PLATFORM}/workspaces/${workspaceId}/projects/${projectId}`,
 
+  MEMBERS: (workspaceId: string) =>
+    `${PLATFORM}/workspaces/${workspaceId}/members`,
+
   API_KEYS: (workspaceId: string) =>
     `${PLATFORM}/workspaces/${workspaceId}/api-keys`,
 
@@ -54,6 +57,8 @@ export const platformKeys = {
     ["platform", "workspaces", workspaceId, "environments"] as const,
   projects: (workspaceId: string) =>
     ["platform", "workspaces", workspaceId, "projects"] as const,
+  members: (workspaceId: string) =>
+    ["platform", "workspaces", workspaceId, "members"] as const,
   apiKeys: (workspaceId: string, environmentId: string) =>
     ["platform", "workspaces", workspaceId, "api-keys", environmentId] as const,
 } as const;
@@ -99,6 +104,16 @@ export const projectsQuery = (workspaceId: string) =>
     queryFn: async () =>
       await operonApiClient.get<Project[]>(
         PlatformEndpoints.PROJECTS(workspaceId),
+      ),
+    enabled: Boolean(workspaceId),
+  });
+
+export const membersQuery = (workspaceId: string) =>
+  queryOptions({
+    queryKey: platformKeys.members(workspaceId),
+    queryFn: async () =>
+      await operonApiClient.get<Member[]>(
+        PlatformEndpoints.MEMBERS(workspaceId),
       ),
     enabled: Boolean(workspaceId),
   });

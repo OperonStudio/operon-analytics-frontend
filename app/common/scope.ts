@@ -1,17 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useAuth } from "@operonstudio/auth";
 import {
-  getActiveEnvironmentId,
-  getActiveProjectId,
-  getActiveWorkspaceId,
-  setActiveEnvironmentId,
-  setActiveProjectId,
-  setActiveWorkspaceId,
+  errorText,
+  readScope,
+  type ScopeLevel,
   subscribeToScope,
-} from "#/common/active-scope";
+  toast,
+  writeScope,
+} from "@operonstudio/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Scope } from "#/common/api/endpoints";
 import {
+  createEnvironmentMutation,
+  createProjectMutation,
+  createWorkspaceMutation,
   environmentsQuery,
+  membersQuery,
+  platformKeys,
   projectsQuery,
   workspacesQuery,
 } from "#/common/api/platform";
@@ -22,20 +27,16 @@ const EMPTY_SCOPE: Scope = {
   environmentId: "",
 };
 
-function storedScope(): Scope {
-  return {
-    workspaceId: getActiveWorkspaceId(),
-    projectId: getActiveProjectId(),
-    environmentId: getActiveEnvironmentId(),
-  };
-}
-
-// useSyncExternalStore compares by reference, so the same object has to come
-// back for an unchanged scope or every render would look like a change.
+// useSyncExternalStore compares by reference, so an unchanged scope has to
+// come back as the same object.
 let snapshot = EMPTY_SCOPE;
 
 function getSnapshot(): Scope {
-  const next = storedScope();
+  const next = {
+    workspaceId: readScope("workspace"),
+    projectId: readScope("project"),
+    environmentId: readScope("environment"),
+  };
   if (
     next.workspaceId !== snapshot.workspaceId ||
     next.projectId !== snapshot.projectId ||
@@ -49,15 +50,9 @@ function getSnapshot(): Scope {
 /**
  * The workspace, project and environment every scoped query is keyed by.
  *
- * A stored id is only honoured if it still exists: a project someone deleted,
- * or one belonging to a workspace the user has since left, otherwise sends
- * every request to something that is not there. When it does not resolve, the
- * first of what does exist is selected, so the console is usable on a fresh
- * browser without anyone choosing anything.
- *
- * The three lists come from the platform API, not from the analytics service.
- * Analytics is a reader of these records and, now, a writer of them too, but
- * both go through the one service that owns them.
+ * A stored id is only honoured if it still exists. When it does not, the first
+ * of what does exist is selected and written back, so the switcher and the
+ * queries always agree.
  */
 export function useScope() {
   const stored = useSyncExternalStore(
@@ -66,81 +61,140 @@ export function useScope() {
     () => EMPTY_SCOPE,
   );
 
-  const { data: workspaces = [], isLoading: loadingWorkspaces } =
-    useQuery(workspacesQuery());
-
+  const workspaces = useQuery(workspacesQuery());
   const workspace =
-    workspaces.find((w) => w.id === stored.workspaceId) ?? workspaces[0];
+    workspaces.data?.find((w) => w.id === stored.workspaceId) ??
+    workspaces.data?.[0];
   const workspaceId = workspace?.id ?? "";
 
-  const { data: projects = [], isLoading: loadingProjects } = useQuery(
-    projectsQuery(workspaceId),
-  );
-  const { data: environments = [], isLoading: loadingEnvironments } = useQuery(
-    environmentsQuery(workspaceId),
-  );
-
+  const projects = useQuery(projectsQuery(workspaceId));
   const project =
-    projects.find((p) => p.id === stored.projectId) ?? projects[0];
-  const environment =
-    environments.find((e) => e.id === stored.environmentId) ?? environments[0];
-
-  // Memoised because the effect below depends on it: a fresh object every
-  // render would re-run the write on every render.
+    projects.data?.find((p) => p.id === stored.projectId) ?? projects.data?.[0];
   const projectId = project?.id ?? "";
+
+  const environments = useQuery(environmentsQuery(workspaceId));
+  const environment =
+    environments.data?.find((e) => e.id === stored.environmentId) ??
+    environments.data?.[0];
   const environmentId = environment?.id ?? "";
+
   const scope: Scope = useMemo(
     () => ({ workspaceId, projectId, environmentId }),
     [workspaceId, projectId, environmentId],
   );
 
-  // Write the resolution back so a reload starts where this one ended, and so
-  // the switcher's highlighted row matches what the queries are actually
-  // fetching.
   useEffect(() => {
-    if (scope.workspaceId && scope.workspaceId !== stored.workspaceId) {
-      setActiveWorkspaceId(scope.workspaceId);
+    if (workspaceId && workspaceId !== stored.workspaceId) {
+      writeScope("workspace", workspaceId);
     }
-    if (scope.projectId && scope.projectId !== stored.projectId) {
-      setActiveProjectId(scope.projectId);
+    if (projectId && projectId !== stored.projectId) {
+      writeScope("project", projectId);
     }
-    if (scope.environmentId && scope.environmentId !== stored.environmentId) {
-      setActiveEnvironmentId(scope.environmentId);
+    if (environmentId && environmentId !== stored.environmentId) {
+      writeScope("environment", environmentId);
     }
-  }, [scope, stored]);
-
-  const isLoading =
-    loadingWorkspaces ||
-    (Boolean(workspaceId) && (loadingProjects || loadingEnvironments));
-
-  // `needsSetup` is what the onboarding gate keys off. It is deliberately not
-  // "no workspaces": a workspace with no environment or no project cannot serve
-  // a tracker either, and treating those as ready produced a console whose
-  // every panel was an unexplained empty state.
-  const needsSetup =
-    !isLoading &&
-    (workspaces.length === 0 ||
-      environments.length === 0 ||
-      projects.length === 0);
+  }, [workspaceId, projectId, environmentId, stored]);
 
   return {
     scope,
-    needsSetup,
     workspaces,
     projects,
     environments,
-    workspace,
     project,
     environment,
-    isLoading,
-    /** True once every scoped query has the ids it needs. */
-    isReady: Boolean(
-      scope.workspaceId && scope.projectId && scope.environmentId,
-    ),
-    setWorkspace: setActiveWorkspaceId,
-    setProject: setActiveProjectId,
-    setEnvironment: setActiveEnvironmentId,
   };
 }
 
-export type { Scope };
+const RANK = { viewer: 1, editor: 2, owner: 3 } as const;
+type Role = keyof typeof RANK;
+
+/**
+ * Whether the signed-in person may do something in this workspace.
+ *
+ * The backend decides. This only keeps a console from offering a button that
+ * would be refused, so when the roster cannot be read it hides nothing.
+ */
+export function useCan() {
+  const { scope } = useScope();
+  const { user } = useAuth();
+  const { data: members, isError } = useQuery(membersQuery(scope.workspaceId));
+  const role = members?.find((member) => member.userId === user?.id)?.role;
+  return (needed: Role) =>
+    isError || (role !== undefined && RANK[role] >= RANK[needed]);
+}
+
+/** Creates a workspace, project or environment and moves to it. */
+export function useScopeCreators() {
+  const { scope } = useScope();
+  const queryClient = useQueryClient();
+  const { workspaceId } = scope;
+
+  const created =
+    (
+      key: "workspace" | "project" | "environment",
+      queryKey: readonly string[],
+    ) =>
+    async (record: { id: string; name: string }) => {
+      await queryClient.invalidateQueries({ queryKey });
+      writeScope(key, record.id);
+      toast.success(`"${record.name}" created`);
+    };
+  const onError = (err: Error) =>
+    toast.error(errorText(err, "That was not created. Try again."));
+
+  const workspace = useMutation({
+    ...createWorkspaceMutation,
+    onSuccess: created("workspace", platformKeys.workspaces()),
+    onError,
+  });
+  const project = useMutation({
+    ...createProjectMutation(workspaceId),
+    onSuccess: created("project", platformKeys.projects(workspaceId)),
+    onError,
+  });
+  const environment = useMutation({
+    ...createEnvironmentMutation(workspaceId),
+    onSuccess: created("environment", platformKeys.environments(workspaceId)),
+    onError,
+  });
+  return { workspace, project, environment };
+}
+
+/** The switchers of the shell: workspace, then project and environment. */
+export function useScopeLevels() {
+  const { scope, workspaces, projects, environments } = useScope();
+  const create = useScopeCreators();
+  const can = useCan();
+
+  const workspace: ScopeLevel = {
+    label: "Workspace",
+    value: scope.workspaceId,
+    options: workspaces.data ?? [],
+    onChange: (id) => writeScope("workspace", id),
+    onCreate: (name) => create.workspace.mutate(name),
+    isCreating: create.workspace.isPending,
+  };
+  const levels: ScopeLevel[] = [
+    {
+      label: "Project",
+      value: scope.projectId,
+      options: projects.data ?? [],
+      onChange: (id) => writeScope("project", id),
+      onCreate: can("editor")
+        ? (name) => create.project.mutate({ name })
+        : undefined,
+      isCreating: create.project.isPending,
+    },
+    {
+      label: "Environment",
+      value: scope.environmentId,
+      options: environments.data ?? [],
+      onChange: (id) => writeScope("environment", id),
+      onCreate: can("editor")
+        ? (name) => create.environment.mutate(name)
+        : undefined,
+      isCreating: create.environment.isPending,
+    },
+  ];
+  return { workspace, levels, isLoading: workspaces.isPending };
+}

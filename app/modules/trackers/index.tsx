@@ -1,171 +1,178 @@
-import { Plug, Search, Trash2 } from "@operonstudio/icons";
-import { Box, Button, Input, Toggle, toast } from "@operonstudio/ui";
+import {
+  Button,
+  ConfirmModal,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingRows,
+  PageBody,
+  Toggle,
+  toast,
+} from "@operonstudio/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   deleteTrackerMutation,
   toggleTrackerMutation,
   trackersQuery,
 } from "#/common/api/queries";
 import { queryKeys } from "#/common/api/query-keys";
-import { TRIGGERS } from "#/common/api/types";
-import { useScope } from "#/common/scope";
-import * as classes from "./styles";
+import { TRIGGERS, type Tracker } from "#/common/api/types";
+import { useCan, useScope } from "#/common/scope";
+import { Page } from "#/components/page";
+import * as classes from "./style";
 
-/**
- * Every element bound to an event.
- *
- * These are created in the visual editor rather than here, so this page is a
- * register and not a form. It used to list fixtures unrelated to anything the
- * editor produced.
- */
+/** Every element bound to an event. They are made in the visual editor. */
 export const TrackersModule = () => {
   const queryClient = useQueryClient();
-  const { scope, isReady } = useScope();
-  const { data: trackers = [], isLoading } = useQuery(trackersQuery(scope));
+  const { scope } = useScope();
+  const canEdit = useCan()("editor");
+  const trackers = useQuery(trackersQuery(scope));
   const [search, setSearch] = useState("");
+  const [deleting, setDeleting] = useState<Tracker | null>(null);
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.trackers(scope) });
-
   const toggle = useMutation({
     ...toggleTrackerMutation(scope),
     onSuccess: refresh,
-    onError: () => toast.error("Could not change that tracker"),
+    onError: () => toast.error("The tracker did not change. Try again."),
   });
   const remove = useMutation({
     ...deleteTrackerMutation(scope),
     onSuccess: () => {
       refresh();
-      toast.success("Tracker removed");
+      toast.success("Tracker deleted");
     },
-    onError: () => toast.error("Could not remove that tracker"),
+    onError: () => toast.error("The tracker was not deleted. Try again."),
   });
 
-  const visible = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return trackers;
-    return trackers.filter(
-      (t) =>
-        t.eventName.toLowerCase().includes(query) ||
-        t.operonId.toLowerCase().includes(query),
-    );
-  }, [trackers, search]);
+  const query = search.trim().toLowerCase();
+  const rows = (trackers.data ?? []).filter(
+    (tracker) =>
+      tracker.eventName.toLowerCase().includes(query) ||
+      tracker.operonId.toLowerCase().includes(query),
+  );
 
-  if (!isReady) {
-    return (
-      <Box {...classes.emptyStyle}>
-        Choose a project and environment to see its trackers.
-      </Box>
-    );
-  }
-
-  if (isLoading) {
-    return <Box {...classes.emptyStyle}>Loading trackers…</Box>;
-  }
-
-  if (trackers.length === 0) {
-    return (
-      <Box {...classes.pageStyle}>
-        <Box {...classes.emptyCardStyle}>
-          <Box {...classes.emptyIconStyle}>
-            <Plug size={20} />
-          </Box>
-          <Box {...classes.emptyTitleStyle}>No trackers yet</Box>
-          <Box {...classes.emptyBodyStyle}>
-            Trackers are created by binding an event to an element. Open the
-            visual editor, load a page running the Operon SDK, and pick
-            something to track.
-          </Box>
-          <Link to="/visual-editor" style={{ textDecoration: "none" }}>
-            <Button size="sm">Open the visual editor</Button>
-          </Link>
-        </Box>
-      </Box>
-    );
-  }
+  const editor = canEdit && (
+    <Link to="/visual-editor" style={{ textDecoration: "none" }}>
+      <Button size="sm">Add in the visual editor</Button>
+    </Link>
+  );
 
   return (
-    <Box {...classes.pageStyle}>
-      <Box {...classes.searchRowStyle}>
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter by event or element"
-          startIcon={<Search size={15} />}
-          variant="filled"
-          fullWidth
-        />
-        <Link to="/visual-editor" style={{ textDecoration: "none" }}>
-          <Button
-            variant="outline"
-            size="sm"
-            startIcon={<Plug size={14} />}
-          >
-            Bind another
-          </Button>
-        </Link>
-      </Box>
-
-      <Box {...classes.tableStyle}>
-        <Box {...classes.headRowStyle}>
-          <Box>Event</Box>
-          <Box>Element</Box>
-          <Box>Fires on</Box>
-          <Box {...classes.numericCellStyle}>Fired</Box>
-          <Box />
-        </Box>
-
-        {visible.map((tracker) => (
-          <Box key={tracker.id} {...classes.rowStyle}>
-            <Box {...classes.eventCellStyle}>
-              <Box {...classes.eventNameStyle}>{tracker.eventName}</Box>
-              {tracker.sourceUrl && (
-                <Box {...classes.sourceStyle}>{tracker.sourceUrl}</Box>
-              )}
-            </Box>
-
-            <Box {...classes.monoCellStyle}>{tracker.operonId}</Box>
-
-            <Box {...classes.triggerCellStyle}>
-              {TRIGGERS.find((t) => t.value === tracker.trigger)?.label ??
-                tracker.trigger}
-            </Box>
-
-            {/* Counted from the events this tracker actually produced. */}
-            <Box {...classes.numericCellStyle}>
-              {(tracker.firedCount ?? 0).toLocaleString()}
-            </Box>
-
-            <Box {...classes.actionsCellStyle}>
-              <Toggle
-                size="sm"
-                checked={tracker.enabled}
-                onChange={() =>
-                  toggle.mutate({
-                    id: tracker.id,
-                    enabled: !tracker.enabled,
-                  })
-                }
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`Remove ${tracker.eventName}`}
-                onClick={() => remove.mutate(tracker.id)}
-                style={{ color: "var(--operon-color-danger)" }}
-              >
-                <Trash2 size={15} />
-              </Button>
-            </Box>
-          </Box>
-        ))}
-
-        {visible.length === 0 && (
-          <Box {...classes.emptyStyle}>Nothing matches that filter.</Box>
+    <Page title="Trackers" actions={trackers.data?.length ? editor : null}>
+      <PageBody
+        intro="Each tracker counts one thing people do on your site."
+        tools={
+          <Input
+            type="search"
+            aria-label="Filter trackers"
+            placeholder="Filter by event or element"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        }
+      >
+        {trackers.isError ? (
+          <ErrorState
+            title="Trackers did not load"
+            onRetry={() => trackers.refetch()}
+          />
+        ) : trackers.isPending ? (
+          <LoadingRows />
+        ) : trackers.data.length === 0 ? (
+          <EmptyState
+            title="No trackers yet"
+            description="Open your site in the visual editor, click something, and give the event a name."
+            action={editor}
+          />
+        ) : rows.length === 0 ? (
+          <EmptyState title="No tracker matches that" />
+        ) : (
+          <DataTable
+            label="Trackers"
+            rows={rows}
+            rowKey={(tracker) => tracker.id}
+            columns={[
+              {
+                key: "event",
+                header: "Event",
+                cell: (tracker) => (
+                  <>
+                    <div {...classes.monoStyle}>{tracker.eventName}</div>
+                    {tracker.sourceUrl && (
+                      <div {...classes.sourceStyle}>{tracker.sourceUrl}</div>
+                    )}
+                  </>
+                ),
+              },
+              {
+                key: "element",
+                header: "Element",
+                cell: (tracker) => (
+                  <span {...classes.monoStyle}>{tracker.operonId}</span>
+                ),
+              },
+              {
+                key: "trigger",
+                header: "Counts on",
+                cell: (tracker) =>
+                  TRIGGERS.find((t) => t.value === tracker.trigger)?.label ??
+                  tracker.trigger,
+              },
+              {
+                key: "count",
+                header: "All time",
+                align: "right",
+                cell: (tracker) => (tracker.firedCount ?? 0).toLocaleString(),
+              },
+              {
+                key: "actions",
+                header: "",
+                align: "right",
+                cell: (tracker) => (
+                  <div {...classes.actionsStyle}>
+                    <Toggle
+                      size="sm"
+                      aria-label={`Count ${tracker.eventName}`}
+                      checked={tracker.enabled}
+                      disabled={!canEdit}
+                      onChange={() =>
+                        toggle.mutate({
+                          id: tracker.id,
+                          enabled: !tracker.enabled,
+                        })
+                      }
+                    />
+                    {canEdit && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete ${tracker.eventName}`}
+                        onClick={() => setDeleting(tracker)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
         )}
-      </Box>
-    </Box>
+      </PageBody>
+      <ConfirmModal
+        isOpen={deleting !== null}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        title={`Delete ${deleting?.eventName}?`}
+        message="It stops counting straight away. Events already counted stay in the log."
+        confirmText="Delete tracker"
+        isDestructive
+      />
+    </Page>
   );
 };
