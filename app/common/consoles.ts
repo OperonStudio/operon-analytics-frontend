@@ -31,4 +31,4 @@ export const EVENTS_URL: string =
   "";
 
 /** The package a customer installs. */
-export const SDK_PACKAGE = "@operonstudio/sdk";
+export const SDK_PACKAGE = "@operon-studio/sdk";
