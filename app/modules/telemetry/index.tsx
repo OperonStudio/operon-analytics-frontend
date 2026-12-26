@@ -101,8 +101,10 @@ export const TelemetryLogsView = () => {
                 key: "trigger",
                 header: "Counted on",
                 cell: (event) =>
-                  TRIGGERS.find((t) => t.value === event.trigger)?.label ??
-                  event.trigger,
+                  event.source === "server"
+                    ? "Your server"
+                    : (TRIGGERS.find((t) => t.value === event.trigger)?.label ??
+                      event.trigger),
               },
               {
                 key: "page",

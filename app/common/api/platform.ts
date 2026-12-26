@@ -130,6 +130,8 @@ export interface ProjectKeys {
   name: string;
   keys: {
     id: string;
+    /** Set for a secret key, which never goes on a page. */
+    kind?: "server";
     projectId: string;
     environment: string;
     name: string;

@@ -207,6 +207,8 @@ export interface AnalyticsEvent {
   trigger: Trigger;
   url: string;
   properties: Record<string, unknown> | null;
+  /** Set when your server sent it, which has no element, trigger or page. */
+  source?: "server";
   /** Groups one browser's events without identifying anyone. */
   anonymousId?: string;
   receivedAt: string;
