@@ -245,6 +245,8 @@ export interface Project {
    * before the field existed, which means every product rather than none.
    */
   products?: string[];
+  /** The project's own sites. Absent or empty means any site. */
+  allowedOrigins?: string[];
 }
 
 export interface Environment {

@@ -11,18 +11,32 @@ import {
   PanelRow,
 } from "@operonstudio/ui";
 import { type ReactNode, useState } from "react";
-import { SDK_PACKAGE } from "#/common/consoles";
+import {
+  EDITOR_ORIGIN,
+  EVENTS_URL,
+  FRAME_HEADER,
+  SDK_PACKAGE,
+} from "#/common/consoles";
 import { useCan } from "#/common/scope";
 import { Page } from "#/components/page";
 import { useSetup } from "./hooks";
 import * as classes from "./style";
+
+// The addresses are the SDK's defaults in production, so the code leaves them
+// out there.
+const ADDRESSES = [
+  EVENTS_URL && `  baseUrl: "${EVENTS_URL}",\n`,
+  import.meta.env.DEV && `  editorOrigin: "${EDITOR_ORIGIN}",\n`,
+]
+  .filter(Boolean)
+  .join("");
 
 const INIT = `import { init } from "${SDK_PACKAGE}";
 
 init({
   uniqueId: "data-operon-id",
   apiKey: import.meta.env.VITE_OPERON_KEY,
-});`;
+${ADDRESSES}});`;
 
 /**
  * Getting the SDK into a customer's app and proving it worked. The order is
@@ -130,6 +144,24 @@ export const SetupModule = () => {
             <Code text={INIT} label="the code" />
           </Step>
           <Step
+            title="Let the visual editor show your site"
+            body={
+              <>
+                The editor opens your site in a frame. Send this response
+                header, or add the address to the{" "}
+                <code>Content-Security-Policy</code> you already have, and
+                remove <code>X-Frame-Options</code>.
+              </>
+            }
+          >
+            <Code text={FRAME_HEADER} label="the header" />
+            <p {...classes.textStyle}>
+              For a site on your own computer, Chrome asks whether this console
+              may reach your local network. Choose Allow, or the frame stays
+              empty.
+            </p>
+          </Step>
+          <Step
             title="Check that events arrive"
             body={`Open your app in ${environmentName} and click something you are counting.`}
           >
@@ -157,6 +189,10 @@ export const SetupModule = () => {
                   things: the key belongs to {environmentName}, at least one
                   tracker is on, and the element has the{" "}
                   <code>data-operon-id</code> attribute.
+                </p>
+                <p {...classes.textStyle}>
+                  No events yet? Check your ad blocker. Many block analytics
+                  requests, so turn it off for your site and reload.
                 </p>
               </>
             )}
