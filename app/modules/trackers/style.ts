@@ -12,6 +12,17 @@ export const sourceStyle = css({
   overflowWrap: "anywhere",
 });
 
+export const promoteStyle = css({
+  display: "flex",
+  flexDirection: "column",
+  gap: "16px",
+});
+
+export const quietStyle = css({
+  margin: 0,
+  color: "var(--operon-color-text-muted)",
+});
+
 export const actionsStyle = css({
   display: "flex",
   alignItems: "center",

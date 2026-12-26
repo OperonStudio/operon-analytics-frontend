@@ -26,7 +26,7 @@ export function useSetup() {
   });
   const currentKey = keys.data
     ?.find((group) => group.id === scope.projectId)
-    ?.keys.find((key) => key.environment === scope.environmentId);
+    ?.keys.find((key) => !key.kind && key.environment === scope.environmentId);
 
   const create = useMutation({
     ...regenerateKeyMutation(scope.workspaceId),

@@ -182,6 +182,22 @@ export type TrackerInput = Pick<
 > &
   Partial<Pick<Tracker, "id" | "triggerConfig" | "sourceUrl">>;
 
+/** A tracker that promoting adds to the target environment or changes there. */
+export interface TrackerDiff {
+  id: string;
+  eventName: string;
+  operonId: string;
+  isNew: boolean;
+  changes: { path: string; before?: unknown; after?: unknown }[];
+}
+
+export interface Promotion {
+  trackers: TrackerDiff[];
+  same: number;
+  /** Trackers the target has and this environment does not. They stay. */
+  onlyInTarget: number;
+}
+
 /** One event the SDK reported. */
 export interface AnalyticsEvent {
   id: string;
@@ -191,6 +207,8 @@ export interface AnalyticsEvent {
   trigger: Trigger;
   url: string;
   properties: Record<string, unknown> | null;
+  /** Set when your server sent it, which has no element, trigger or page. */
+  source?: "server";
   /** Groups one browser's events without identifying anyone. */
   anonymousId?: string;
   receivedAt: string;
