@@ -44,6 +44,10 @@ export const AnalyticsEndpoints = {
   OVERVIEW: (scope: Scope, trackerId?: string) =>
     scoped(scope, "/overview", trackerId ? { trackerId } : undefined),
 
+  /** Visitors and page views of the last 7, 30 or 90 days. */
+  PAGE_VIEWS: (scope: Scope, days: string) =>
+    scoped(scope, "/page-views", { days }),
+
   // Context variables are workspace-wide: a variable named `userId` means the
   // same thing in every project, and duplicating it per environment would only
   // create ways for the two to disagree.

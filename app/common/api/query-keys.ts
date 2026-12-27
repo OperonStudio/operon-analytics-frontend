@@ -28,6 +28,9 @@ export const queryKeys = {
   overview: (scope: Scope, trackerId?: string) =>
     [...scopePath(scope), "overview", trackerId ?? "all"] as const,
 
+  pageViews: (scope: Scope, days: string) =>
+    [...scopePath(scope), "page-views", days] as const,
+
   contextVariables: (workspaceId: string) =>
     ["workspaces", workspaceId, "contexts"] as const,
 } as const;

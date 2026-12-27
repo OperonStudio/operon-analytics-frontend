@@ -6,6 +6,8 @@ import type {
   AnalyticsEvent,
   ContextVariable,
   Overview,
+  PageViews,
+  Period,
   Promotion,
   Tracker,
   TrackerInput,
@@ -111,6 +113,16 @@ export const overviewQuery = (scope: Scope, trackerId?: string) =>
     queryFn: async () =>
       await operonApiClient.get<Overview>(
         AnalyticsEndpoints.OVERVIEW(scope, trackerId),
+      ),
+    enabled: isReady(scope),
+  });
+
+export const pageViewsQuery = (scope: Scope, period: Period) =>
+  queryOptions({
+    queryKey: queryKeys.pageViews(scope, period),
+    queryFn: async () =>
+      await operonApiClient.get<PageViews>(
+        AnalyticsEndpoints.PAGE_VIEWS(scope, period),
       ),
     enabled: isReady(scope),
   });
