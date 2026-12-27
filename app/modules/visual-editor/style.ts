@@ -106,6 +106,44 @@ export const canvasStyle = css({
   boxShadow: "var(--operon-shadow-sm)",
 });
 
+/** What the notice says, under its title. */
+export const noticeStyle = css({
+  display: "flex",
+  flexDirection: "column",
+  gap: "10px",
+});
+
+export const reasonsStyle = css({
+  margin: 0,
+  paddingLeft: "18px",
+});
+
+export const detailsStyle = css({
+  display: "flex",
+  flexDirection: "column",
+  gap: "10px",
+  minWidth: 0,
+});
+
+export const detailStyle = css({ margin: 0 });
+
+export const linkStyle = css({ color: "inherit" });
+
+export const startsStyle = css({
+  display: "flex",
+  flexWrap: "wrap",
+  justifyContent: "center",
+  gap: "8px",
+  maxWidth: "100%",
+});
+
+export const startStyle = css({
+  maxWidth: "260px",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+});
+
 export const frameStyle = css({
   position: "absolute",
   inset: 0,

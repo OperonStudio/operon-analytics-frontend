@@ -8,8 +8,10 @@ import {
 } from "#/common/api/queries";
 import { queryKeys } from "#/common/api/query-keys";
 import { useScope } from "#/common/scope";
+import { lastAddress, rememberAddress, startAddresses } from "./addresses";
 import { isAllowedPage, pageAddress } from "./allowed";
 import { FROM_PAGE, parseMessage, postToPage, TO_PAGE } from "./bridge";
+import { answers } from "./reach";
 import type {
   Binding,
   ConnectionState,
@@ -18,7 +20,10 @@ import type {
   Visibility,
 } from "./types";
 
+/** How long the SDK has to answer once the page has loaded. */
 const CONNECT_TIMEOUT_MS = 4000;
+/** How long the page has to load. Some browsers never say that it failed. */
+const OPEN_TIMEOUT_MS = 20000;
 
 /**
  * Collapses a report to one entry per id.
@@ -51,8 +56,15 @@ function distinct(reported: DiscoveredElement[]): DiscoveredElement[] {
 export function useVisualEditor() {
   const frameRef = useRef<HTMLIFrameElement>(null);
 
+  const { scope, project, environment } = useScope();
+  const last = useMemo(() => lastAddress(scope.projectId), [scope.projectId]);
+
   const [url, setUrl] = useState("");
-  const [draftUrl, setDraftUrl] = useState("");
+  // Null until somebody types: the last address is in the field until then.
+  const [typedUrl, setDraftUrl] = useState<string | null>(null);
+  const draftUrl = typedUrl ?? last;
+  // Counts every opening. The frame is keyed by it, so Reload is a real reload.
+  const [attempt, setAttempt] = useState(0);
   const [connection, setConnection] = useState<ConnectionState>("idle");
   const [isInspecting, setIsInspecting] = useState(false);
   const [elements, setElements] = useState<DiscoveredElement[]>([]);
@@ -61,7 +73,6 @@ export function useVisualEditor() {
   const [search, setSearch] = useState("");
 
   const queryClient = useQueryClient();
-  const { scope, project, environment } = useScope();
   const isBlocked = url !== "" && !isAllowedPage(url, project, environment);
   const { data: trackers = [] } = useQuery(trackersQuery(scope));
 
@@ -187,15 +198,29 @@ export function useVisualEditor() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggleInspecting, stopInspecting]);
 
-  // The SDK announces itself. When nothing arrives in time, the page has no SDK
-  // or refused to be framed, and the canvas says so.
+  // The SDK announces itself. When nothing arrives in time, a notice above the
+  // page says what is likely wrong. An answer that comes later still counts.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a reload starts the wait again
   useEffect(() => {
-    if (connection !== "loading") return;
-    const timer = setTimeout(() => {
-      setConnection((state) => (state === "loading" ? "no-sdk" : state));
-    }, CONNECT_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [connection]);
+    if (isBlocked || (connection !== "opening" && connection !== "loading")) {
+      return;
+    }
+    let isCurrent = true;
+    const timer = setTimeout(
+      async () => {
+        const next = (await answers(url)) ? "no-sdk" : "unreachable";
+        if (isCurrent) setConnection(next);
+      },
+      connection === "opening" ? OPEN_TIMEOUT_MS : CONNECT_TIMEOUT_MS,
+    );
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [connection, isBlocked, url, attempt]);
+
+  const onFrameLoad = () =>
+    setConnection((state) => (state === "connected" ? state : "loading"));
 
   const load = (next: string) => {
     const address = pageAddress(next);
@@ -203,7 +228,11 @@ export function useVisualEditor() {
 
     setUrl(address);
     setDraftUrl(address);
-    setConnection("loading");
+    setAttempt((count) => count + 1);
+    setConnection("opening");
+    if (isAllowedPage(address, project, environment)) {
+      rememberAddress(scope.projectId, address);
+    }
     setElements([]);
     setSelectedId(null);
     setVisibility(null);
@@ -249,9 +278,12 @@ export function useVisualEditor() {
     draftUrl,
     setDraftUrl,
     load,
+    reload: () => load(url),
+    attempt,
+    onFrameLoad,
+    starts: startAddresses(last, project, environment, trackers),
     connection: isBlocked ? ("blocked" as const) : connection,
     projectId: scope.projectId,
-    setConnection,
     isInspecting,
     toggleInspecting,
     elements,
