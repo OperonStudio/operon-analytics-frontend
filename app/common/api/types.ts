@@ -238,6 +238,33 @@ export interface Overview {
   lastEventAt?: string;
 }
 
+/** The periods the Overview offers, in days. */
+export type Period = "7" | "30" | "90";
+
+export interface NameCount {
+  name: string;
+  count: number;
+}
+
+export interface PageViews {
+  days: number;
+  views: number;
+  /** Browsers seen in the period, each counted once. */
+  visitors: number;
+  sessions: number;
+  daily: { date: string; views: number; visitors: number }[];
+  pages: NameCount[];
+  sources: NameCount[];
+  campaigns: NameCount[];
+  devices: NameCount[];
+  browsers: NameCount[];
+  countries: NameCount[];
+  /** The last day with a view, however long ago. Absent when none ever came. */
+  lastDay?: string;
+  /** When a page last loaded the SDK with this project's key. */
+  sdkSeenAt?: string;
+}
+
 // ── Scope ───────────────────────────────────────────────────────────────────
 //
 // The platform owns these records and every product shares them. Analytics

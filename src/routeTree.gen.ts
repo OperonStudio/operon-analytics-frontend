@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContextIndexRouteImport } from './routes/context/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
+import { Route as OverviewIndexRouteImport } from './routes/overview/index'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
 import { Route as TelemetryIndexRouteImport } from './routes/telemetry/index'
 import { Route as TrackersIndexRouteImport } from './routes/trackers/index'
@@ -30,6 +31,11 @@ const ContextIndexRoute = ContextIndexRouteImport.update({
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/dashboard/',
   path: '/dashboard/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OverviewIndexRoute = OverviewIndexRouteImport.update({
+  id: '/overview/',
+  path: '/overview/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupIndexRoute = SetupIndexRouteImport.update({
@@ -57,6 +63,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/context/': typeof ContextIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/overview/': typeof OverviewIndexRoute
   '/setup/': typeof SetupIndexRoute
   '/telemetry/': typeof TelemetryIndexRoute
   '/trackers/': typeof TrackersIndexRoute
@@ -66,6 +73,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/context': typeof ContextIndexRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/overview': typeof OverviewIndexRoute
   '/setup': typeof SetupIndexRoute
   '/telemetry': typeof TelemetryIndexRoute
   '/trackers': typeof TrackersIndexRoute
@@ -76,6 +84,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/context/': typeof ContextIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/overview/': typeof OverviewIndexRoute
   '/setup/': typeof SetupIndexRoute
   '/telemetry/': typeof TelemetryIndexRoute
   '/trackers/': typeof TrackersIndexRoute
@@ -87,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/context/'
     | '/dashboard/'
+    | '/overview/'
     | '/setup/'
     | '/telemetry/'
     | '/trackers/'
@@ -96,6 +106,7 @@ export interface FileRouteTypes {
     | '/'
     | '/context'
     | '/dashboard'
+    | '/overview'
     | '/setup'
     | '/telemetry'
     | '/trackers'
@@ -105,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/context/'
     | '/dashboard/'
+    | '/overview/'
     | '/setup/'
     | '/telemetry/'
     | '/trackers/'
@@ -115,6 +127,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ContextIndexRoute: typeof ContextIndexRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
+  OverviewIndexRoute: typeof OverviewIndexRoute
   SetupIndexRoute: typeof SetupIndexRoute
   TelemetryIndexRoute: typeof TelemetryIndexRoute
   TrackersIndexRoute: typeof TrackersIndexRoute
@@ -142,6 +155,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/overview/': {
+      id: '/overview/'
+      path: '/overview'
+      fullPath: '/overview/'
+      preLoaderRoute: typeof OverviewIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup/': {
@@ -179,6 +199,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ContextIndexRoute: ContextIndexRoute,
   DashboardIndexRoute: DashboardIndexRoute,
+  OverviewIndexRoute: OverviewIndexRoute,
   SetupIndexRoute: SetupIndexRoute,
   TelemetryIndexRoute: TelemetryIndexRoute,
   TrackersIndexRoute: TrackersIndexRoute,
