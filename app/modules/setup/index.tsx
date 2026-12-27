@@ -144,9 +144,10 @@ export const SetupModule = () => {
             <Code text={INIT} label="the code" />
             <p {...classes.textStyle}>
               For visitors and page views in Overview, add this line to{" "}
-              <code>init</code>. It is off without it. It keeps a random id in
-              the visitor's browser from the first page on, so check whether you
-              have to ask them first.
+              <code>init</code>. It needs version 1.3.0 of the SDK or later, and
+              is off without it. It keeps a random id in the visitor's browser
+              from the first page on, so check whether you have to ask them
+              first.
             </p>
             <Code text="pageViews: true," label="the line" />
           </Step>
