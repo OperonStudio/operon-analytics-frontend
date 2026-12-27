@@ -1,9 +1,9 @@
-import { EmptyState } from "@operonstudio/ui";
-import { CONSOLE_URLS, FRAME_HEADER } from "#/common/consoles";
+import { Button, EmptyState } from "@operonstudio/ui";
+import { CONSOLE_URLS } from "#/common/consoles";
 import type { VisualEditor } from "../hooks";
 import * as classes from "../style";
 
-/** The customer's page, framed, and why it is blank when it is. */
+/** The customer's page, framed, or where to start. */
 export const EditorCanvas = ({ editor }: { editor: VisualEditor }) => (
   <div {...classes.canvasStyle}>
     {editor.connection === "blocked" ? (
@@ -24,40 +24,37 @@ export const EditorCanvas = ({ editor }: { editor: VisualEditor }) => (
         />
       </div>
     ) : editor.url ? (
-      <>
-        <iframe
-          ref={editor.frameRef}
-          src={editor.url}
-          title="Page being edited"
-          {...classes.frameStyle}
-          onLoad={() =>
-            editor.setConnection((state) =>
-              state === "connected" ? state : "loading",
-            )
-          }
-        />
-        {editor.connection === "no-sdk" && (
-          <div {...classes.overlayStyle}>
-            <EmptyState
-              title="The SDK on this page did not answer"
-              description={
-                <>
-                  Check that <code>init()</code> runs on it, and that no ad
-                  blocker stops it. If the frame is empty, the site has to send{" "}
-                  <code>{FRAME_HEADER}</code> and no{" "}
-                  <code>X-Frame-Options</code>. For a site on your own computer,
-                  Chrome also has to be allowed to reach your local network.
-                </>
-              }
-            />
-          </div>
-        )}
-      </>
+      <iframe
+        key={editor.attempt}
+        ref={editor.frameRef}
+        src={editor.url}
+        title="Page being edited"
+        {...classes.frameStyle}
+        onLoad={editor.onFrameLoad}
+      />
     ) : (
       <div {...classes.overlayStyle}>
         <EmptyState
           title="Open a page to start"
           description="Enter the address of a site that runs the Operon SDK. Everything on it that can be counted is listed beside it."
+          action={
+            editor.starts.length > 0 && (
+              <div {...classes.startsStyle}>
+                {editor.starts.map((address, index) => (
+                  <Button
+                    key={address}
+                    variant={index === 0 ? "primary" : "outline"}
+                    title={address}
+                    onClick={() => editor.load(address)}
+                  >
+                    <span {...classes.startStyle}>
+                      Open {address.replace(/^https?:\/\/|\/$/g, "")}
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            )
+          }
         />
       </div>
     )}

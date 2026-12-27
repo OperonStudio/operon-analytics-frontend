@@ -53,7 +53,14 @@ export interface Binding {
 
 export type ConnectionState =
   | "idle"
+  /** The frame has not finished loading. */
+  | "opening"
+  /** It has, and the SDK in it has not answered yet. */
   | "loading"
   | "connected"
+  /** Loaded without the SDK, or refused to be framed. */
   | "no-sdk"
+  /** Nothing answered at the address. */
+  | "unreachable"
+  /** The project's list of sites does not have it, so it was not opened. */
   | "blocked";
