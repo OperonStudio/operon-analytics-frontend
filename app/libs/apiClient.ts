@@ -1,5 +1,9 @@
 import { createClient } from "@operonstudio/request";
-import { withAuth, withLogger } from "@operonstudio/request/middleware";
+import {
+  withAuth,
+  withLogger,
+  withRetry,
+} from "@operonstudio/request/middleware";
 
 /**
  * Requests go to the same origin and are authenticated by the httpOnly session
@@ -17,6 +21,9 @@ import { withAuth, withLogger } from "@operonstudio/request/middleware";
 export const operonApiClient = createClient({
   baseURL: "",
 });
+
+// First, so that each attempt goes through what follows.
+operonApiClient.use(withRetry());
 
 operonApiClient.use(
   withAuth({
